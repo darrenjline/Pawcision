@@ -22,7 +22,8 @@ h1,h2,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif}
 .band{padding:16px max(16px,4vw)}
 .wrap{max-width:760px;margin:0 auto}
 header.top{background:var(--ball);color:var(--ball-ink);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,4vw)}
-header.top h1{font-size:28px}
+header.top h1{font-size:28px;margin-right:auto}
+.fsb{min-height:40px;border-color:var(--ball-ink);color:var(--ball-ink)}
 .main{padding-top:12px}
 @media(orientation:landscape) and (max-height:600px){header.top{display:none}.main{padding-top:6px}.cam{margin-top:0}}
 
@@ -118,6 +119,7 @@ footer{color:var(--mute);font-size:13px}
 <body>
 <header class="top">
   <h1>Pawcision</h1>
+  <button class="btn fsb" data-fs hidden>Full screen</button>
   <div class="seg" role="group" aria-label="Units"><button id="uM" aria-pressed="true">m</button><button id="uF" aria-pressed="false">ft</button></div>
 </header>
 
@@ -136,8 +138,10 @@ footer{color:var(--mute);font-size:13px}
     </div>
     <div class="row" id="lineTools" hidden>
       <button class="btn" id="recal">Find start line</button>
+      <button class="btn" id="drawS">Draw start line</button>
       <button class="btn" id="addMark">Add 5 ft line</button>
       <button class="btn" id="stopCam">Stop camera</button>
+      <button class="btn" data-fs hidden>Full screen</button>
     </div>
     <div id="gallery" hidden>
       <h2 id="galTitle">Race results</h2>
@@ -292,9 +296,13 @@ $('b10').onclick=()=>seek(-10);$('b1').onclick=()=>seek(-1);$('f1').onclick=()=>
 $('play').onclick=()=>{if(v.paused){v.playbackRate=0.5;v.play();$('play').textContent='Pause';(function loop(){draw();if(!v.paused)requestAnimationFrame(loop)})()}else v.pause()};
 v.onpause=()=>$('play').textContent='Play';
 
-// lines: start line and optional run-back marker, stored as fractions of the frame width
+// lines: the start line and the optional 5 ft line, each stored as two points (fractions of the frame),
+// so they can lean with the camera's perspective
+function migrate(c){if(!c)return null;if(c.s)return c;const v2=x=>[{x,y:.15},{x,y:.85}];return {s:v2(c.sx),f:c.fx!=null?v2(c.fx):null,course:c.course||-1}}
+calib=migrate(calib);
+function xAt(l,y){const [a,b]=l;return Math.abs(b.y-a.y)<1e-6?(a.x+b.x)/2:a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y)}
 function saveLines(){store.set('lines',calib);lineUi();stepsDone();draw()}
-function lineUi(){const has=calib&&calib.fx!=null;$('addMark').textContent=has?'Remove 5 ft line':'Add 5 ft line';$('sideBox').hidden=has;if(calib)$('side').value=String(calib.course||-1)}
+function lineUi(){const has=calib&&calib.f;$('addMark').textContent=has?'Remove 5 ft line':'Add 5 ft line';$('sideBox').hidden=!!has;if(calib)$('side').value=String(calib.course||-1)}
 // look for bright painted or taped stripes running top to bottom; strongest is taken as the start line
 function ridges(){const w=320,h=Math.max(1,Math.round(w*v.videoHeight/v.videoWidth)),cv=document.createElement('canvas');cv.width=w;cv.height=h;
   const c2=cv.getContext('2d',{willReadFrequently:true});c2.drawImage(v,0,0,w,h);const d=c2.getImageData(0,0,w,h).data;
@@ -304,34 +312,46 @@ function ridges(){const w=320,h=Math.max(1,Math.round(w*v.videoHeight/v.videoWid
   const r=[];for(let x=8;x<w-8;x++){const ridge=col[x]-(col[x-7]+col[x+7])/2;if(ridge>6)r.push({x,ridge})}
   r.sort((p,q)=>q.ridge-p.ridge);const out=[];r.forEach(p=>{if(out.every(o=>Math.abs(o.x-p.x)>w*.06))out.push(p)});
   return out.slice(0,2).map(p=>(p.x+0.5)/w)}
-function autoLines(){let found2=[];try{found2=ridges()}catch(e){}
-  const keepMark=calib&&calib.fx!=null?calib.fx:null;
-  calib={sx:found2.length?found2[0]:0.5,fx:keepMark,course:calib&&calib.course||-1};saveLines();
-  say(found2.length?'Start line found and drawn in yellow. Drag it if it\'s not quite on the line.':'Couldn\'t spot the start line, so it\'s in the middle. Drag it onto the line.',true)}
+function autoLines(){let found2=[];try{found2=ridges()}catch(e){}const x=found2.length?found2[0]:0.5;
+  calib={s:[{x,y:.15},{x,y:.85}],f:calib&&calib.f||null,course:calib&&calib.course||-1};saveLines();
+  say(found2.length?'Start line found and drawn in yellow. Drag its ends to tilt it, or its middle to move it.':'Couldn\'t spot the start line, so it\'s in the middle. Drag it onto the line, or press Draw start line.',true)}
+let pick=null;
+function startPick(which){pick={which,pts:[]};say(which==='s'?'Tap the far end of the start line, then the near end.':'Tap one end of the 5 ft line, then the other end.',true);draw()}
 $('recal').onclick=autoLines;
-$('addMark').onclick=()=>{if(!calib)return;
-  if(calib.fx!=null){calib.fx=null;saveLines();return}
-  let cand=[];try{cand=ridges().filter(x=>Math.abs(x-calib.sx)>.04)}catch(e){}
-  calib.fx=cand.length?cand[0]:Math.min(.95,Math.max(.05,calib.sx-(calib.course||-1)*.2));saveLines();
-  say('5 ft line added in white. Drag it onto the 5 ft marker in the run-back.',true)};
+$('drawS').onclick=()=>{if(!calib)autoLines();startPick('s')};
+$('addMark').onclick=()=>{if(!calib)return;if(calib.f){calib.f=null;saveLines();return}startPick('f')};
 $('side').onchange=()=>{if(calib){calib.course=+$('side').value;saveLines()}};
-const fracX=ev=>{const r=ov.getBoundingClientRect();return Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width))};
-ov.addEventListener('pointerdown',ev=>{if(!calib)return;const x=fracX(ev),tol=36/ov.getBoundingClientRect().width;
-  const ds=Math.abs(x-calib.sx),dm=calib.fx!=null?Math.abs(x-calib.fx):9;
-  if(Math.min(ds,dm)>tol)return;drag=ds<=dm?'sx':'fx';ov.setPointerCapture(ev.pointerId);ev.preventDefault()});
-ov.addEventListener('pointermove',ev=>{if(!drag)return;calib[drag]=fracX(ev);draw()});
+const evPt=ev=>{const r=ov.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height))}};
+// handles: each end, and the middle (moves the whole line)
+function handles(){const h=[];if(!calib)return h;for(const k of ['s','f']){const l=calib[k];if(!l)continue;
+  h.push({k,i:0,p:l[0]},{k,i:1,p:l[1]},{k,i:'m',p:{x:(l[0].x+l[1].x)/2,y:(l[0].y+l[1].y)/2}})}return h}
+ov.addEventListener('pointerdown',ev=>{if(!calib)return;const p=evPt(ev),r=ov.getBoundingClientRect();
+  if(pick){pick.pts.push(p);if(pick.pts.length===2){const [a,b]=pick.pts.sort((u,w)=>u.y-w.y);calib[pick.which]=[a,b];
+      say(pick.which==='s'?'Start line set. Drag its ends or middle to fine-tune.':'5 ft line set. Drag its ends or middle to fine-tune.',true);pick=null;saveLines()}
+    else{say(pick.which==='s'?'Now tap the other end of the start line.':'Now tap the other end of the 5 ft line.',true);draw()}ev.preventDefault();return}
+  let best=null,bd=40;for(const h of handles()){const d=Math.hypot((h.p.x-p.x)*r.width,(h.p.y-p.y)*r.height);if(d<bd){bd=d;best=h}}
+  if(!best)return;drag={...best,last:p};ov.setPointerCapture(ev.pointerId);ev.preventDefault();draw()});
+ov.addEventListener('pointermove',ev=>{if(!drag)return;const p=evPt(ev),l=calib[drag.k];
+  if(drag.i==='m'){const dx=p.x-drag.last.x,dy=p.y-drag.last.y;l.forEach(q=>{q.x+=dx;q.y+=dy})}else{l[drag.i]={x:p.x,y:p.y}}
+  drag.last=p;draw()});
 const endDrag=()=>{if(drag){drag=null;saveLines()}};
 ov.addEventListener('pointerup',endDrag);ov.addEventListener('pointercancel',endDrag);
 $('markD').addEventListener('change',()=>{const x=parseFloat($('markD').value);if(x>0){markD=units==='m'?x:x/FT;store.set('markD',markD)}});
 
-// pure geometry, in video pixels
-function geom(c,W){const lx=()=>c.sx*W, hasM=c.fx!=null;
-  const course=hasM?(-Math.sign(c.fx-c.sx)||-1):(c.course||-1); // +1: course is to the right of the line
-  return {lx,course,pxPerM:hasM?Math.abs(c.fx-c.sx)*W/markD:null}}
+// pure geometry, in pixels of a W x H frame. lx(y): start line's x at row y. ppmAt(y): pixels per metre at row y,
+// from the gap between the start line and the 5 ft line on that row.
+function geom(c,W,H){const lx=y=>xAt(c.s,y/H)*W, hasM=!!c.f, fx=y=>hasM?xAt(c.f,y/H)*W:null;
+  const course=hasM?(-Math.sign(fx(H/2)-lx(H/2))||-1):(c.course||-1); // +1: course is to the right of the line
+  const ppmAt=y=>hasM?Math.max(1e-6,Math.abs(fx(y)-lx(y)))/markD:null;
+  return {lx,fx,course,ppmAt,pxPerM:ppmAt(H/2)}}
+// a strip either side of the start line, row by row
+function sideOcc(g,cur,ref,w,h,sw,side,test){let on=0,n=0;
+  for(let y=0;y<h;y++){const x0=g.lx(y+.5),a=side>0?x0+1:x0-sw,b=side>0?x0+sw:x0-1;
+    for(let x=Math.max(0,Math.round(a));x<=Math.min(w-1,Math.round(b));x++){const i=y*w+x;on+=test(cur[i],ref[i]);n++}}return n?on/n:0}
 
 // track dogs across frames and find when each nose reaches the line
 function solve(frames,c,W,H,step=STEP){
-  const g=geom(c,W), tracks=[];
+  const g=geom(c,W,H), tracks=[];
   frames.forEach((f,fi)=>{const used=new Set();
     f.boxes.forEach(bx=>{const cxp=bx[0]+bx[2]/2,cyp=bx[1]+bx[3]/2;let best=null,bd=W*0.2;
       tracks.forEach(t=>{if(used.has(t)||fi-t.lastI>6)return;const p=t.pts[t.pts.length-1];const d=Math.hypot(p.cx-cxp,(p.cy-cyp)*1.5);if(d<bd){bd=d;best=t}});
@@ -357,7 +377,8 @@ function solve(frames,c,W,H,step=STEP){
   const near=out.pts.slice().sort((p,q)=>Math.abs(p.t-inc.tc)-Math.abs(q.t-inc.tc)).slice(0,6);
   const f=fit(near);
   const nearI=inc.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc)).slice(0,6),fi=fit(nearI);
-  return {ok:true,tracks,g,inc,out,distPx:f.at(inc.tc),latePx:fi.at(out.tc),gapV:inc.tc-out.tc,est:inc.est||out.est,speedPx:f.k}}
+  const yp=inc.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],yRef=yp?yp.cy:H/2;
+  return {ok:true,tracks,g,inc,out,yRef,ppm:g.ppmAt(yRef),distPx:f.at(inc.tc),latePx:fi.at(out.tc),gapV:inc.tc-out.tc,est:inc.est||out.est,speedPx:f.k}}
 
 let model=null;
 async function getModel(){if(model)return model;
@@ -377,14 +398,13 @@ const seekTo=t=>new Promise(r=>{const done=()=>{v.removeEventListener('seeked',d
 // A changeover is when both strips move at once; the start and finish only have one dog there.
 function scan(){return new Promise(res=>{
   const w=160,h=Math.max(1,Math.round(w*v.videoHeight/v.videoWidth)),cv=document.createElement('canvas');cv.width=w;cv.height=h;
-  const c2=cv.getContext('2d',{willReadFrequently:true}),g=geom(calib,w);
-  const sw=Math.max(4,Math.min(w*.2,g.pxPerM?1.5*g.pxPerM:w*.12)),lx=g.lx(),cs=g.course;
-  const course=[Math.round(cs>0?lx+1:lx-sw),Math.round(cs>0?lx+sw:lx-1)],back=[Math.round(cs>0?lx-sw:lx+1),Math.round(cs>0?lx-1:lx+sw)];
+  const c2=cv.getContext('2d',{willReadFrequently:true}),g=geom(calib,w,h);
+  const sw=Math.max(4,Math.min(w*.2,g.pxPerM?1.5*g.pxPerM:w*.12)),cs=g.course,diff=(a,b)=>Math.abs(a-b);
   let prev=null,lastT=-1;const out=[];
-  const strip=(cur,[x0,x1])=>{let sum=0,n=0;for(let y=0;y<h;y++)for(let x=Math.max(0,x0);x<=Math.min(w-1,x1);x++){const i=y*w+x;sum+=Math.abs(cur[i]-prev[i]);n++}return n?sum/n:0};
+
   const grab=()=>{if(v.currentTime===lastT)return;lastT=v.currentTime;c2.drawImage(v,0,0,w,h);const d=c2.getImageData(0,0,w,h).data,cur=new Float32Array(w*h);
     for(let i=0;i<w*h;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
-    if(prev)out.push({t:v.currentTime,a:strip(cur,course),b:strip(cur,back)});prev=cur;
+    if(prev)out.push({t:v.currentTime,a:sideOcc(g,cur,prev,w,h,sw,cs,diff),b:sideOcc(g,cur,prev,w,h,sw,-cs,diff)});prev=cur;
     $('barI').style.width=(v.currentTime/v.duration*100)+'%'};
   let done=false;const finish=()=>{if(done)return;done=true;v.onended=null;v.pause();v.playbackRate=1;res(out)};
   (function loop(){if(v.ended||v.currentTime>=v.duration-0.02){finish();return}grab();requestAnimationFrame(loop)})();
@@ -404,7 +424,7 @@ async function detectWindow(m,t0,t1,step,cv,c2,sc,label){const fr=[],n=Math.max(
     $('barI').style.width=(i/n*100)+'%';say(label+': frame '+(i+1)+' of '+(n+1))}
   return fr}
 const LEGS=['Dog 1 → 2','Dog 2 → 3','Dog 3 → 4'];
-function passEntry(res,leg,dog){const f=live?1:factor(),ppm=res.g.pxPerM,extra={note:res.est?'estimated through overlap':''};
+function passEntry(res,leg,dog){const f=live?1:factor(),ppm=res.ppm,extra={note:res.est?'estimated through overlap':''};
   const e=entry(res.gapV/f,'auto',extra);e.leg=leg;e.dog=dog;if(!ppm)e.spd=speeds[dog]||curSpeed();
   if(ppm){e.late=res.latePx/ppm;const spd=res.speedPx*f/ppm;if(spd>1)e.spd=spd}else e.late=-(res.gapV/f)*e.spd;
   return e}
@@ -446,10 +466,13 @@ $('find').onclick=async()=>{
 function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=devicePixelRatio||1;
   if(ov.width!==Math.round(r.width*dpr)){ov.width=Math.round(r.width*dpr);ov.height=Math.round(r.height*dpr)}
   const W=v.videoWidth,H=v.videoHeight,k=ov.width/W;cx.clearRect(0,0,ov.width,ov.height);cx.lineWidth=3*dpr;cx.font=(14*dpr)+'px Barlow,sans-serif';
-  const vline=(fx,col,lab)=>{const x=fx*ov.width;cx.strokeStyle=col;cx.lineWidth=(drag?4:3)*dpr;cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,ov.height);cx.stroke();
-    cx.fillStyle=col;cx.beginPath();cx.arc(x,ov.height/2,10*dpr,0,7);cx.fill();
-    const tw=cx.measureText(lab).width,tx=Math.min(ov.width-tw-6*dpr,Math.max(6*dpr,x-tw/2));cx.fillStyle='#000a';cx.fillRect(tx-4*dpr,6*dpr,tw+8*dpr,20*dpr);cx.fillStyle=col;cx.fillText(lab,tx,21*dpr)};
-  if(calib){vline(calib.sx,'#e2f04a','Start line');if(calib.fx!=null)vline(calib.fx,'#ffffff',Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')}
+  const OW=ov.width,OH=ov.height;
+  const vline=(l,col,lab)=>{const x0=xAt(l,0)*OW,x1=xAt(l,1)*OW;cx.strokeStyle=col;cx.lineWidth=3*dpr;cx.beginPath();cx.moveTo(x0,0);cx.lineTo(x1,OH);cx.stroke();
+    cx.fillStyle=col;l.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()});
+    const mx=(l[0].x+l[1].x)/2*OW,my=(l[0].y+l[1].y)/2*OH;cx.lineWidth=4*dpr;cx.beginPath();cx.arc(mx,my,13*dpr,0,7);cx.stroke();
+    const tw=cx.measureText(lab).width,tx=Math.min(OW-tw-6*dpr,Math.max(6*dpr,x0-tw/2));cx.fillStyle='#000a';cx.fillRect(tx-4*dpr,6*dpr,tw+8*dpr,20*dpr);cx.fillStyle=col;cx.fillText(lab,tx,21*dpr)};
+  if(calib){vline(calib.s,'#e2f04a','Start line');if(calib.f)vline(calib.f,'#ffffff',Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')}
+  if(pick){cx.fillStyle=pick.which==='s'?'#e2f04a':'#fff';pick.pts.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()})}
   cx.lineWidth=3*dpr;
   if(live||!frames.length)return;
   const fr=frames.reduce((b,f)=>Math.abs(f.t-v.currentTime)<Math.abs(b.t-v.currentTime)?f:b,frames[0]);
@@ -501,9 +524,8 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   mx2.drawImage(bc,0,0,sw,sh);const d=mx2.getImageData(0,0,sw,sh).data,cur=new Float32Array(sw*sh);
   for(let i=0;i<sw*sh;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
   if(!L.bg){L.bg=cur;L.n=0;return}L.n++;
-  const g=geom(calib,sw),w=Math.max(4,Math.min(sw*.2,g.pxPerM?1.5*g.pxPerM:sw*.12)),x0=g.lx(),cs=g.course,bg=L.bg;
-  const occ=(a,b)=>{let on=0,n=0;for(let y=0;y<sh;y++)for(let x=Math.max(0,Math.round(a));x<=Math.min(sw-1,Math.round(b));x++){const i=y*sw+x;if(Math.abs(cur[i]-bg[i])>25)on++;n++}return n?on/n:0};
-  const ma=cs>0?occ(x0+1,x0+w):occ(x0-w,x0-1), mb=cs>0?occ(x0-w,x0-1):occ(x0+1,x0+w);
+  const g=geom(calib,sw,sh),w=Math.max(4,Math.min(sw*.2,g.pxPerM?1.5*g.pxPerM:sw*.12)),cs=g.course,bg=L.bg,big=(a,b)=>Math.abs(a-b)>25?1:0;
+  const ma=sideOcc(g,cur,bg,sw,sh,w,cs,big), mb=sideOcc(g,cur,bg,sw,sh,w,-cs,big);
   const lvl=L.n<20?0:Math.min(ma/Math.max(.04,L.base.a*3),mb/Math.max(.04,L.base.b*3));
   const rate=lvl<0.5?.03:.002;for(let i=0;i<cur.length;i++)bg[i]+=(cur[i]-bg[i])*rate;
   if(lvl<0.5){L.base.a=L.base.a*.98+ma*.02;L.base.b=L.base.b*.98+mb*.02}
@@ -537,8 +559,8 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
 // the frame where the outgoing nose crosses, with the lines, both dogs and the distance drawn on
 function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W;c.height=H;x.putImageData(img,0,0);
   const j=judge(e),col=j.cls==='early'?'#e5372c':j.cls==='tight'?'#1f9d55':'#e2f04a';
-  x.lineWidth=3;x.setLineDash([10,6]);x.strokeStyle='#e2f04a';x.beginPath();x.moveTo(calib.sx*W,0);x.lineTo(calib.sx*W,H);x.stroke();
-  if(calib.fx!=null){x.strokeStyle='#fff';x.beginPath();x.moveTo(calib.fx*W,0);x.lineTo(calib.fx*W,H);x.stroke()}x.setLineDash([]);
+  x.lineWidth=3;x.setLineDash([10,6]);x.strokeStyle='#e2f04a';x.beginPath();x.moveTo(xAt(calib.s,0)*W,0);x.lineTo(xAt(calib.s,1)*W,H);x.stroke();
+  if(calib.f){x.strokeStyle='#fff';x.beginPath();x.moveTo(xAt(calib.f,0)*W,0);x.lineTo(xAt(calib.f,1)*W,H);x.stroke()}x.setLineDash([]);
   (boxes||[]).forEach(b=>{const inc=res.inc.t.pts.some(p=>Math.abs(p.b[0]-b[0])<2&&Math.abs(p.b[1]-b[1])<2);x.strokeStyle=inc?'#e2f04a':'#ff6a5e';x.strokeRect(b[0],b[1],b[2],b[3])});
   const bh=Math.round(H*.2);x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,H-bh,W,bh);
   x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px "Barlow Condensed",sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
@@ -606,6 +628,11 @@ $('dog').value=store.get('lastDog','');$('dog').addEventListener('input',()=>sto
 $('slow').value=store.get('slow','4');
 setUnits(units);stepsDone();lineUi();
 
+// full screen: hides the browser's address bar and the phone's status bar
+{const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen,fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+  const btns=[...document.querySelectorAll('[data-fs]')],sync=()=>btns.forEach(b=>b.textContent=fsEl()?'Exit full screen':'Full screen');
+  if(req&&!matchMedia('(display-mode: fullscreen)').matches){btns.forEach(b=>{b.hidden=false;b.onclick=async()=>{try{if(fsEl())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);else await req.call(el,{navigationUI:'hide'})}catch(e){}}})}
+  document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync)}
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 window.__xg={photo,passEntry,judge,setCalib:c=>{calib=c},_setPasses:a=>{passes=a.map((res,i)=>({res,e:passEntry(res,LEGS[i]||'Re-run','')}));passes[0].on=true;renderPasses()},pickPasses,scan,solve,getModel,ridges,autoLines,get calib(){return calib}};
 });
