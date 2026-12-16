@@ -78,10 +78,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 
 <main class="band main">
   <div class="wrap">
-    <div class="row cam" id="startRow">
-      <button class="btn ball wide" id="liveBtn">Start camera</button>
+    <div class="row cam" id="startRow" hidden>
+      <button class="btn ball wide" id="liveBtn">Try the camera again</button>
     </div>
-    <p class="hint" id="startHint">Point the phone side-on at the start line, keep it still, and press Start camera.</p>
+    <p class="hint" id="startHint">Starting the camera… Point the phone side-on at the start line and keep it still.</p>
     <div class="stage" id="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
     <div id="liveBox" hidden>
       <div class="row cam">
@@ -258,7 +258,7 @@ async function startLive(devId){
   const want=devId?{deviceId:{exact:devId}}:{facingMode:'environment'};
   for(const c of [{...want,frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}},want,true]){
     try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:c});break}catch(e){err=e;if(e&&e.name==='NotAllowedError')break}}
-  if(!st){const n=err&&err.name;
+  if(!st){const n=err&&err.name;$('startRow').hidden=false;$('startHint').hidden=true;
     say(n==='NotAllowedError'?'Camera permission is blocked for this site. Tap the lock icon next to the address, allow Camera, then try again.'
       :n==='NotReadableError'||n==='AbortError'?'The camera is busy. Close any other tab or app using the camera (including an older Pawcision tab), then try again.'
       :n==='NotFoundError'?'No camera was found on this device.'
@@ -407,6 +407,8 @@ const ro=new ResizeObserver(draw);ro.observe($('stage'));
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 $('uM').onclick=()=>setUnits('m');$('uF').onclick=()=>setUnits('ft');
 setUnits(units);lineUi();
+// the camera starts by itself; the button only appears if it fails (permission refused, camera busy)
+startLive();
 window.__xg={sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
 });
 </script>
