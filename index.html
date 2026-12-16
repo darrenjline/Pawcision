@@ -65,6 +65,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .shots figure{flex:0 0 100%;scroll-snap-align:center;margin:0;min-width:0;background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:10px}
 .shots img{width:100%;display:block;border-radius:10px;background:#000}
 .shots figcaption{margin-top:8px;font-weight:700}
+#gallery .row .btn{flex:1 1 40%}
 #galTitle{font-size:13px;letter-spacing:.12em;color:#aebcd0;text-transform:uppercase}
 @media (orientation:portrait),(min-height:601px){#lineTools [data-fs]{display:none!important}}
 </style>
@@ -103,8 +104,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div id="gallery" hidden>
       <h2 id="galTitle">Race results</h2>
       <div class="shots" id="shots" tabindex="0" aria-label="Pass photos"></div>
+      <p class="hint" id="galPos"></p>
       <div class="row">
-        <button class="btn" id="gPrev">Previous</button><button class="btn" id="gNext">Next</button>
+        <button class="btn wide" id="gSaveAll">Save images</button>
         <button class="btn ball wide" id="newRace">New race</button>
       </div>
     </div>
@@ -376,12 +378,21 @@ function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.crea
   return c.toDataURL('image/jpeg',0.85)}
 function endRace(){const L=live;L.racing=false;L.buf=[];raceBtn.textContent='Start race';raceBtn.classList.add('go');
   if(L.busy){L.ending=true;$('liveState').textContent='Finishing the last measurement…';return}showGallery()}
-function showGallery(){const L=live;if(!L)return;L.ending=false;const r=L.race;
+function showGallery(){const L=live;if(!L)return;L.ending=false;const r=L.race;lastRace=r;raceStamp=new Date();
   $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No changeovers were measured this race';
   $('shots').innerHTML=r.map(p=>'<figure><img alt="Pass '+p.n+'" src="'+p.img+'"><figcaption>Pass '+p.n+' · '+esc(p.e.leg)+' · '+judge(p.e).word+' '+fmtS(judge(p.e).d)+'</figcaption></figure>').join('');
-  $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0}
+  $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0;galPos()}
 const slide=d=>{const sh=$('shots');sh.scrollTo({left:sh.scrollLeft+d*sh.clientWidth,behavior:'smooth'})};
-$('gPrev').onclick=()=>slide(-1);$('gNext').onclick=()=>slide(1);
+// swiping works natively (the photo strip scrolls sideways and snaps); this shows which photo is showing
+const curShot=()=>{const sh=$('shots');return Math.round(sh.scrollLeft/Math.max(1,sh.clientWidth))};
+function galPos(){const n=$('shots').children.length;$('galPos').textContent=n?'Photo '+(Math.min(n-1,curShot())+1)+' of '+n+(n>1?'. Swipe left or right.':''):'';
+  $('gSaveAll').hidden=!n}
+$('shots').addEventListener('scroll',()=>requestAnimationFrame(galPos),{passive:true});
+// saving: Android Chrome puts downloaded photos in the Downloads folder, which the phone's Gallery shows as its own album
+let raceStamp=new Date(),lastRace=[];
+function shotName(p){const d=raceStamp,z=v=>String(v).padStart(2,'0');return 'pawcision-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+'-pass'+p.n+'.jpg'}
+function saveShot(p){const a=document.createElement('a');a.href=p.img;a.download=shotName(p);document.body.appendChild(a);a.click();a.remove()}
+$('gSaveAll').onclick=async()=>{const r=lastRace||[];for(const p of r){saveShot(p);await new Promise(t=>setTimeout(t,400))}say('Saved '+r.length+(r.length===1?' photo':' photos')+' to Downloads. Open Gallery and look in the Downloads album.',true)};
 $('shots').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')slide(-1);if(e.key==='ArrowRight')slide(1)});
 $('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
   live.race=[];live.buf=[];$('gallery').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('camTools').hidden=false;$('resBox').hidden=true;fitStage();
@@ -410,7 +421,7 @@ $('uM').onclick=()=>setUnits('m');$('uF').onclick=()=>setUnits('ft');
 setUnits(units);lineUi();
 // the camera starts by itself; the button only appears if it fails (permission refused, camera busy)
 startLive();
-window.__xg={sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
+window.__xg={fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
 });
 </script>
 </body>
