@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>Pawcision</title>
 <meta name="claude:search" content="Pawcision, a phone tool for flyball team members at the start line to measure how close the incoming and outgoing dogs pass. Point the phone camera side-on at the start line, mark the start line and the 5 ft line, press Start race, and the app spots each changeover, measures where the incoming dog is when the outgoing dog crosses (minus for early, plus for late) and keeps a photo of each pass to swipe through at the end. Like a pocket version of flyball timing lights.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,6 +15,8 @@
 :root{color-scheme:dark;--bg:#0b1019;--panel:#141c29;--edge:#2b3646;--text:#eef3fa;--muted:#91a0b5;--green:#3be5a2;--red:#ff596b;--blue:#58a8ff;--amber:#ffcc70;--btn:#243248;--btnedge:#39495d}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+html{background:#0b1019}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 .band{padding:16px max(16px,4vw)}
 .wrap{max-width:1320px;margin:0 auto}
