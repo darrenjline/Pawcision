@@ -2,10 +2,15 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.9.2 (16 Dec 2026, 22:05)
+- **Measurement fixed to match flyball terms.** The incoming dog comes from the run-back into the lane, and the outgoing dog is coming home. Each pass now measures where the incoming dog's nose is at the moment the outgoing dog's nose crosses the start line. Early (minus) means the incoming dog was already over the line. Late (plus) means it was still in the run-back. Before this, the app measured the returning dog's position instead.
+- The photo is now taken at the moment the outgoing (returning) dog crosses the line.
+- Moving the 5 ft line to the other side of the start line no longer gives a warning, because that's normal when racing in the other lane.
+
 ## 0.9.1 (16 Dec 2026, 21:55)
 - The camera view now labels each side of the start line: **RUN-BACK** on the 5 ft line's side and **COURSE (boxes)** on the other. The app uses this to tell the incoming dog from the outgoing one, so check that the labels match the lane.
 - Warning if the 5 ft line crosses the start line or sits too close to it. Start race won't begin until it's fixed.
-- Warning if the 5 ft line is moved to the other side of the start line, because that swaps which side counts as the run-back.
+- Warning if the 5 ft line is moved to the other side of the start line (removed again in 0.9.2).
 
 ## 0.9.0 (16 Dec 2026, 21:40)
 - Race results: swipe left and right between photos. A "Photo 2 of 3" line shows where you are. Previous and Next buttons removed.
