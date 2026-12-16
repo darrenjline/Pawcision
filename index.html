@@ -117,7 +117,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.0</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.1</p>
 </main>
 
 
@@ -129,7 +129,8 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem('xg.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('xg.'+k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FT=3.28084, TIGHT=0.3, DEF_SPEED=8, DEF_MARK=1.524; // tight band is a guess; the run-back marker is 5 ft from the line
-const STEP=1/30, LEGS=['Dog 1 → 2','Dog 2 → 3','Dog 3 → 4'];
+// a dog's leg takes 4 s or more, a very early incoming dog crosses well under 2.5 s before the outgoing dog is home
+const EARLY_WIN=2.5,STEP=1/30, LEGS=['Dog 1 → 2','Dog 2 → 3','Dog 3 → 4'];
 let units=store.get('units','m'), calib=store.get('lines',null), markD=DEF_MARK;
 const uLen=()=>units==='m'?' m':' ft';
 function fmtD(m){const v=units==='m'?m:m*FT;return Math.abs(v).toFixed(units==='m'?2:1)+uLen()}
@@ -351,7 +352,7 @@ const raceBtn=$('raceBtn');
 raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
-  if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,started:false,pendingGo:null,chain:null});
+  if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,chain:null});
     raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.'}
   else endRace()};
@@ -363,12 +364,14 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     for(let i=0;i<clip.length;i+=k)await run(i);                                   // quick look, about 20 frames a second
     let res=solve(frs(),calib,W,H,k*dt);
     if(!res.ok){
-      // One dog alone at the line. An incoming dog alone: the first dog starting, or an incoming dog so early that
-      // the outgoing dog is still out of shot, which is remembered. An outgoing dog alone: the last dog finishing,
-      // or the other half of that very early pass, which is then recorded using the incoming dog's crossing time and speed.
+      // One dog alone at the line. Every incoming dog that crosses alone is remembered (time and speed).
+      // When an outgoing dog then comes home alone soon after (within EARLY_WIN seconds), the incoming dog was so early
+      // it is already out of shot: that pass is recorded as early, from the incoming dog's speed and the time between.
+      // An incoming crossing with no outgoing dog soon after (such as the first dog's start) just expires, and an
+      // outgoing dog with no incoming crossing before it (the last dog home) has no crossover to record.
       const lo=res.lone||{};
-      if(lo.inc&&!lo.out){if(!L.started){L.started=true;return}L.pendingGo={t:lo.inc.tc,mps:lo.inc.mps};return}
-      if(lo.out&&!lo.inc&&L.pendingGo&&lo.out.tc-L.pendingGo.t>0&&lo.out.tc-L.pendingGo.t<6){
+      if(lo.inc&&!lo.out){L.pendingGo={t:lo.inc.tc,mps:lo.inc.mps};return}
+      if(lo.out&&!lo.inc&&L.pendingGo&&lo.out.tc-L.pendingGo.t>0&&lo.out.tc-L.pendingGo.t<EARLY_WIN){
         const go=L.pendingGo;L.pendingGo=null;const sp=Math.min(12,Math.max(4,go.mps||DEF_SPEED)),gap=lo.out.tc-go.t;
         const est=Math.max(sp*gap,lo.out.edgeM||0);
         const n=L.race.length+1,leg=LEGS[n-1]||'Re-run',e={leg,gap:-gap,late:-est,note:'incoming dog out of view, estimated from its speed'};show(e);
@@ -377,7 +380,7 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
         say('Pass '+n+' ('+leg+'): very early, about '+fmtS(-est)+'. The incoming dog was already out of view.');
         if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'}
       return}
-    L.started=true;L.pendingGo=null;
+    L.pendingGo=null;
     const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
     for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
     res=solve(frs(),calib,W,H,dt);if(!res.ok||live!==L)return;
