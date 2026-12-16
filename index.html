@@ -285,15 +285,20 @@ async function camControls(){const tr=live.st.getVideoTracks()[0],cap=tr.getCapa
   if(cap.zoom&&cap.zoom.max>cap.zoom.min){const z=$('zoom');z.min=cap.zoom.min;z.max=cap.zoom.max;z.step=cap.zoom.step||0.1;z.value=cap.zoom.min;try{tr.applyConstraints({advanced:[{zoom:cap.zoom.min}]})}catch(e){}$('zoomVal').textContent=(+z.value).toFixed(1)+'×';$('zoomBox').hidden=false}
   else $('zoomBox').hidden=true;
   try{const all=await navigator.mediaDevices.enumerateDevices();const vids=all.filter(d=>d.kind==='videoinput');
-    const back=vids.filter(d=>/back|rear|environment/i.test(d.label));lenses=back.length?back:vids;
-    lensI=Math.max(0,lenses.findIndex(d=>d.deviceId===set.deviceId));$('camSwitch').hidden=lenses.length<2;
+    const bad=store.get('badLens',[]),back=vids.filter(d=>/back|rear|environment/i.test(d.label)&&!/front|user/i.test(d.label)&&!bad.includes(d.deviceId));lenses=back.length?back:vids.filter(d=>d.deviceId===set.deviceId);
+    lensI=Math.max(0,lenses.findIndex(d=>d.deviceId===set.deviceId));if(set.facingMode==='user'&&set.deviceId){const bad=store.get('badLens',[]);if(!bad.includes(set.deviceId)){bad.push(set.deviceId);store.set('badLens',bad)}}$('camSwitch').hidden=lenses.length<2;
     $('camSwitch').textContent='Switch lens ('+(lensI+1)+' of '+lenses.length+')'}catch(e){$('camSwitch').hidden=true}
   try{$('camInfo').textContent='Camera: '+(tr.label||'unknown')+' · zoom '+(cap.zoom?cap.zoom.min+'–'+cap.zoom.max+'×':'not adjustable')+' · '+lenses.length+' back lens'+(lenses.length===1?'':'es')+' available to the browser'}catch(e){}}
 $('zoom').oninput=async()=>{if(!live)return;const z=+$('zoom').value;$('zoomVal').textContent=z.toFixed(1)+'×';
   try{await live.st.getVideoTracks()[0].applyConstraints({advanced:[{zoom:z}]})}catch(e){}};
 $('zoom').onchange=()=>say('Zoom changed. Check the lines still sit on the start line and 5 ft mark.',true);
-$('camSwitch').onclick=async()=>{if(!live||live.racing||lenses.length<2)return;const next=lenses[(lensI+1)%lenses.length];
-  await startLive(next.deviceId);say('Switched lens. Check the lines still sit on the start line and 5 ft mark.',true)};
+$('camSwitch').onclick=async()=>{if(!live||live.racing||lenses.length<2)return;const cur=lenses[lensI],next=lenses[(lensI+1)%lenses.length];
+  await startLive(next.deviceId);
+  // some phones (folding ones especially) list a front camera as a back one: drop it and go back
+  const fm=live&&live.st.getVideoTracks()[0].getSettings().facingMode;
+  if(fm==='user'){const bad=store.get('badLens',[]);bad.push(next.deviceId);store.set('badLens',bad);await startLive(cur.deviceId);
+    say('That lens was the front camera, so it has been removed. This phone only gives the browser one back camera.',true);return}
+  say('Switched lens. Check the lines still sit on the start line and 5 ft mark.',true)};
 function stopLive(){if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());live=null;v.srcObject=null;
   $('startRow').hidden=false;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('startHint').hidden=false}
 $('liveBtn').onclick=()=>startLive();
