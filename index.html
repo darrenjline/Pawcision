@@ -90,8 +90,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="hint" id="liveState">Press Start race just before the first dog goes. Each changeover is measured automatically.</p>
     </div>
     <div class="row" id="lineTools" hidden>
-      <button class="btn" id="recal">Find start line</button>
-      <button class="btn" id="addMark">Add 5 ft line</button>
       <button class="btn" data-fs hidden>Full screen</button>
     </div>
     <div class="row" id="camTools" hidden>
@@ -161,7 +159,9 @@ function migrate(c){if(!c)return null;if(c.s)return c;const v2=x=>[{x,y:.15},{x,
 calib=migrate(calib);
 function xAt(l,y){const [a,b]=l;return Math.abs(b.y-a.y)<1e-6?(a.x+b.x)/2:a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y)}
 function saveLines(){store.set('lines',calib);lineUi();stepsDone();draw()}
-function lineUi(){const has=calib&&calib.f;$('addMark').textContent=has?'Remove 5 ft line':'Add 5 ft line';}
+function lineUi(){}
+// the 5 ft line starts a little way into the run-back side of the start line; it is then dragged onto the mark
+function defaultMark(s){const mx=(s[0].x+s[1].x)/2,d=mx<0.5?0.28:-0.28;return s.map(p=>({x:Math.min(.97,Math.max(.03,p.x+d)),y:p.y}))}
 // look for bright painted or taped stripes running top to bottom; strongest is taken as the start line
 function ridges(){const w=320,h=Math.max(1,Math.round(w*v.videoHeight/v.videoWidth)),cv=document.createElement('canvas');cv.width=w;cv.height=h;
   const c2=cv.getContext('2d',{willReadFrequently:true});c2.drawImage(v,0,0,w,h);const d=c2.getImageData(0,0,w,h).data;
@@ -172,12 +172,10 @@ function ridges(){const w=320,h=Math.max(1,Math.round(w*v.videoHeight/v.videoWid
   r.sort((p,q)=>q.ridge-p.ridge);const out=[];r.forEach(p=>{if(out.every(o=>Math.abs(o.x-p.x)>w*.06))out.push(p)});
   return out.slice(0,2).map(p=>(p.x+0.5)/w)}
 function autoLines(){let found2=[];try{found2=ridges()}catch(e){}const x=found2.length?found2[0]:0.5;
-  calib={s:[{x,y:.15},{x,y:.85}],f:calib&&calib.f||null,course:calib&&calib.course||-1};saveLines();
-  say(found2.length?'Start line found and drawn in yellow. Drag its ends to tilt it, or its middle to move it.':'Couldn\'t spot the start line, so it\'s in the middle. Drag it onto the line.',true)}
+  const s=[{x,y:.15},{x,y:.85}];calib={s,f:calib&&calib.f||defaultMark(s),course:calib&&calib.course||-1};saveLines();
+  say((found2.length?'Start line found (yellow).':'Couldn\'t spot the start line, so it\'s in the middle (yellow).')+' Drag each line\'s ends onto the start line and the 5 ft mark, or its middle to move it.',true)}
 let pick=null;
 function startPick(which){pick={which,pts:[]};say(which==='s'?'Tap the far end of the start line, then the near end.':'Tap one end of the 5 ft line, then the other end.',true);draw()}
-$('recal').onclick=autoLines;
-$('addMark').onclick=()=>{if(!calib)return;if(calib.f){calib.f=null;saveLines();return}startPick('f')};
 const evPt=ev=>{const r=ov.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height))}};
 // handles: each end, and the middle (moves the whole line)
 function handles(){const h=[];if(!calib)return h;for(const k of ['s','f']){const l=calib[k];if(!l)continue;
@@ -314,6 +312,7 @@ $('liveBtn').onclick=()=>startLive();
 // so the frames around that moment go to the dog detector.
 function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   if(!calib){autoLines();return}
+  if(!calib.f){calib.f=defaultMark(calib.s);saveLines()}
   const L=live,t=performance.now()/1000,bh=Math.round(BW*H/W);
   if(bc.width!==BW||bc.height!==bh){bc.width=BW;bc.height=bh;L.buf=[];L.bg=null}
   if(!L.racing)return;
@@ -333,7 +332,7 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
 const SW=160,mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willReadFrequently:true});
 const raceBtn=$('raceBtn');
 raceBtn.onclick=()=>{if(!live)return;
-  if(!live.racing&&!(calib&&calib.f)){say('Add the 5 ft line first: tap Add 5 ft line, then tap each end of the 5 ft mark.',true);return}
+  if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false});
     raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.'}
