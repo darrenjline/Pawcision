@@ -2,6 +2,11 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.10.0 (16 Dec 2026, 22:20)
+- **Very early passes are no longer missed.** The app now follows every crossing of the start line during a race. If an incoming dog crosses while the outgoing dog is still out of shot, the app remembers it. When the outgoing dog then comes home, the pass is recorded as Early, estimated from the incoming dog's speed and the time between the two crossings, and marked "incoming dog out of view".
+- The first dog's start and the last dog's finish are recognised and ignored, so passes are labelled Dog 1 → 2, 2 → 3 and 3 → 4 in order.
+- Tested in both lane directions.
+
 ## 0.9.2 (16 Dec 2026, 22:05)
 - **Measurement fixed to match flyball terms.** The incoming dog comes from the run-back into the lane, and the outgoing dog is coming home. Each pass now measures where the incoming dog's nose is at the moment the outgoing dog's nose crosses the start line. Early (minus) means the incoming dog was already over the line. Late (plus) means it was still in the run-back. Before this, the app measured the returning dog's position instead.
 - The photo is now taken at the moment the outgoing (returning) dog crosses the line.

@@ -36,6 +36,8 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 
 ## Good to know
 
+- **Very early passes:** if the incoming dog is already out of shot when the outgoing dog gets home, the pass is still recorded as Early. The distance is estimated from the incoming dog's speed and is marked "incoming dog out of view".
+- The first dog's start and the last dog's finish are ignored, so the passes are labelled Dog 1 → 2, 2 → 3 and 3 → 4.
 - **No video is kept.** Only the last 1.5 seconds of frames are held in memory while racing, plus one photo per pass.
 - **Everything runs on the phone.** The dog detector (COCO-SSD on TensorFlow.js) is stored with the app, and no pictures are uploaded anywhere.
 - **The 5 ft line sets the scale.** The gap between the start line and the 5 ft line is what turns pixels into metres, so place it carefully.

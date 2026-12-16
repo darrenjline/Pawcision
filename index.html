@@ -117,7 +117,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.9.2</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.0</p>
 </main>
 
 
@@ -238,7 +238,11 @@ function solve(frames,c,W,H,step=STEP){
     return tracks.filter(t=>t.pts.length>=3&&(t.pts[t.pts.length-1].cx-t.pts[0].cx)*dir>W*0.03)
       .map(t=>Object.assign({t,dir},cross(t,dir)||{})).filter(x=>x.tc!=null).sort((x,y)=>y.t.pts.length-x.t.pts.length)[0]};
   const inc=cand('in'), out=cand('out');
-  if(!inc||!out)return {ok:false,tracks,g,inc,out,why:!inc&&!out?'Could not follow either dog to the line.':!inc?'Could not follow the incoming dog to the line.':'Could not follow the outgoing dog to the line.'};
+  if(!inc||!out){const lone={};
+    if(inc){const fI=fit(inc.pts.slice(-8)),y=inc.t.pts[inc.t.pts.length-1].cy,pp=g.ppmAt(y);lone.inc={tc:inc.tc,mps:pp?Math.abs(fI.k)/pp:null}}
+    if(out){const yp=out.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],y=yp.cy,pp=g.ppmAt(y),edge=g.course>0?W:0;
+      lone.out={tc:out.tc,edgeM:pp?Math.abs(edge-g.lx(y))/pp:null}}
+    return {ok:false,tracks,g,inc,out,lone,why:!inc&&!out?'Could not follow either dog to the line.':!inc?'Could not follow the incoming dog to the line.':'Could not follow the outgoing dog to the line.'}}
   // where the incoming nose was when the outgoing (returning) nose crossed the line.
   // s>0 means the incoming dog was already over the line: early, so it is shown as minus.
   const nearI=inc.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc)).slice(0,6),f=fit(nearI);
@@ -341,25 +345,39 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   const rate=lvl<0.5?.03:.002;for(let i=0;i<cur.length;i++)bg[i]+=(cur[i]-bg[i])*rate;
   if(lvl<0.5){L.base.a=L.base.a*.98+ma*.02;L.base.b=L.base.b*.98+mb*.02}
   if(lvl>=1&&t>L.cool&&!L.trig)L.trig=t;
-  if(L.trig&&t>L.trig+0.5){const at=L.trig;L.trig=null;L.cool=at+1.2;analyseClip(L.buf.filter(f=>f.t>=at-0.8))}}
+  if(L.trig&&t>L.trig+0.5){const at=L.trig;L.trig=null;L.cool=at+1.2;const clip=L.buf.filter(f=>f.t>=at-0.8);L.busy++;L.chain=(L.chain||Promise.resolve()).then(()=>analyseClip(clip)).finally(()=>{L.busy--;if(L.ending&&!L.busy)showGallery()})}}
 const SW=160,mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willReadFrequently:true});
 const raceBtn=$('raceBtn');
 raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
-  if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false});
+  if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,started:false,pendingGo:null,chain:null});
     raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.'}
   else endRace()};
 async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
-  L.busy++;
   try{const m=await getModel(),W=clip[0].img.width,H=clip[0].img.height;
     const dt=(clip[clip.length-1].t-clip[0].t)/(clip.length-1),k=Math.max(1,Math.round(0.05/dt));
     const det=new Map(),run=async i=>{if(det.has(i))return;const d=await m.detect(clip[i].img,10,0.25);det.set(i,d.filter(x=>x.class==='dog').map(x=>x.bbox))};
     const frs=()=>[...det.keys()].sort((a,b)=>a-b).map(i=>({t:clip[i].t,i,boxes:det.get(i)}));
     for(let i=0;i<clip.length;i+=k)await run(i);                                   // quick look, about 20 frames a second
     let res=solve(frs(),calib,W,H,k*dt);
-    if(!res.ok)return;                                                              // a single dog (start, finish) or no dogs: ignore
+    if(!res.ok){
+      // One dog alone at the line. An incoming dog alone: the first dog starting, or an incoming dog so early that
+      // the outgoing dog is still out of shot, which is remembered. An outgoing dog alone: the last dog finishing,
+      // or the other half of that very early pass, which is then recorded using the incoming dog's crossing time and speed.
+      const lo=res.lone||{};
+      if(lo.inc&&!lo.out){if(!L.started){L.started=true;return}L.pendingGo={t:lo.inc.tc,mps:lo.inc.mps};return}
+      if(lo.out&&!lo.inc&&L.pendingGo&&lo.out.tc-L.pendingGo.t>0&&lo.out.tc-L.pendingGo.t<6){
+        const go=L.pendingGo;L.pendingGo=null;const sp=Math.min(12,Math.max(4,go.mps||DEF_SPEED)),gap=lo.out.tc-go.t;
+        const est=Math.max(sp*gap,lo.out.edgeM||0);
+        const n=L.race.length+1,leg=LEGS[n-1]||'Re-run',e={leg,gap:-gap,late:-est,note:'incoming dog out of view, estimated from its speed'};show(e);
+        const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0),fi=near(lo.out.tc);await run(fi);
+        L.race.push({img:photo(clip[fi].img,det.get(fi),null,e,n),e,n});
+        say('Pass '+n+' ('+leg+'): very early, about '+fmtS(-est)+'. The incoming dog was already out of view.');
+        if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'}
+      return}
+    L.started=true;L.pendingGo=null;
     const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
     for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
     res=solve(frs(),calib,W,H,dt);if(!res.ok||live!==L)return;
@@ -371,7 +389,7 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     say('Pass '+n+' ('+leg+'): '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
     if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
   }catch(err){say((err&&err.message)||'Could not measure that pass.')}
-  finally{L.busy--;if(L.ending&&!L.busy)showGallery()}}
+}
 // how sharp a frame is: average strength of fine detail (edges), higher = less blur
 function sharp(img){const {width:w,height:h,data:d}=img,g=(x,y)=>{const i=(y*w+x)*4;return d[i]+d[i+1]+d[i+2]};let sum=0,n=0;
   for(let y=2;y<h-2;y+=3)for(let x=2;x<w-2;x+=3){const l=4*g(x,y)-g(x-1,y)-g(x+1,y)-g(x,y-1)-g(x,y+1);sum+=l*l;n++}return n?sum/n:0}
@@ -380,7 +398,7 @@ function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.crea
   const j=judge(e),col=j.cls==='early'?'#ff596b':j.cls==='tight'?'#3be5a2':'#ffcc70';
   x.lineWidth=3;x.setLineDash([10,6]);x.strokeStyle='#ffcc70';x.beginPath();x.moveTo(xAt(calib.s,0)*W,0);x.lineTo(xAt(calib.s,1)*W,H);x.stroke();
   if(calib.f){x.strokeStyle='#fff';x.beginPath();x.moveTo(xAt(calib.f,0)*W,0);x.lineTo(xAt(calib.f,1)*W,H);x.stroke()}x.setLineDash([]);
-  (boxes||[]).forEach(b=>{const inc=res.inc.t.pts.some(p=>Math.abs(p.b[0]-b[0])<2&&Math.abs(p.b[1]-b[1])<2);x.strokeStyle=inc?'#ffcc70':'#ff6a5e';x.strokeRect(b[0],b[1],b[2],b[3])});
+  (boxes||[]).forEach(b=>{const inc=res&&res.inc&&res.inc.t.pts.some(p=>Math.abs(p.b[0]-b[0])<2&&Math.abs(p.b[1]-b[1])<2);x.strokeStyle=inc?'#ffcc70':'#ff6a5e';x.strokeRect(b[0],b[1],b[2],b[3])});
   const bh=Math.round(H*.2);x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,H-bh,W,bh);
   x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px system-ui,sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
   x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px system-ui,sans-serif';x.textAlign='right';x.fillText('Pass '+n+' · '+e.leg,W-12,H-bh/2);
@@ -437,7 +455,7 @@ $('uM').onclick=()=>setUnits('m');$('uF').onclick=()=>setUnits('ft');
 setUnits(units);lineUi();
 // the camera starts by itself; the button only appears if it fails (permission refused, camera busy)
 startLive();
-window.__xg={fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
+window.__xg={setModel:m=>{model=m},analyseClip,get live(){return live},fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
 });
 </script>
 </body>
