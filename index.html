@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawcision</title>
+<meta name="claude:search" content="Pawcision, a phone tool for flyball team members at the start line to measure how close the incoming and outgoing dogs pass. Film the changeover side-on, and the app finds both dogs in the video, tracks their noses to the start line and shows the pass as early or late in metres or feet, with advice for the handler. Manual frame marking and tap timing are there as backups, and passes are logged per dog and changeover. Like a pocket version of flyball timing lights.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e2f04a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121417);--ink:light-dark(#14161a,#f2f3f0);--mute:light-dark(#5b6068,#a3a8ae);
+--ball:#e2f04a;--ball-ink:#1d2108;--red:#e5372c;--go:#1f9d55;--line:light-dark(#e3e5e8,#2a2e34);--card:light-dark(#f4f5f2,#1b1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif}
+.band{padding:16px max(16px,4vw)}
+.wrap{max-width:760px;margin:0 auto}
+header{background:var(--ball);color:var(--ball-ink)}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(32px,8vw,44px);line-height:1.05;margin:0}
+.seg{display:inline-flex;border:2px solid currentColor;border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;color:inherit;font:600 16px Barlow,sans-serif;min-height:40px;padding:0 16px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ball-ink);color:var(--ball)}
+.setup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px;width:100%}
+label{display:block;font-size:13px;font-weight:600}
+input,select{width:100%;font:16px Barlow,sans-serif;min-height:44px;padding:6px 10px;border:2px solid var(--ball-ink);border-radius:10px;background:#fff;color:#14161a}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.result{background:var(--ink);color:var(--bg)}
+.result .wrap{display:grid;gap:6px}
+svg{display:block;width:100%;height:auto}
+.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.num{font-size:clamp(52px,15vw,84px);line-height:1;font-weight:700}
+.verdict{font:700 clamp(24px,6vw,34px)/1.1 "Barlow Condensed",sans-serif}
+.early{color:var(--red)}.late{color:#9aa61c}.tight{color:var(--go)}
+.result .late{color:var(--ball)}.result .tight{color:#5fe39a}
+.advice{font-size:17px;margin:0}
+.sub{font-size:14px;opacity:.75;margin:0}
+nav{display:flex;gap:8px;border-bottom:1px solid var(--line);padding-top:12px}
+nav button{flex:1;border:0;background:none;color:var(--mute);font:700 20px "Barlow Condensed",sans-serif;min-height:48px;border-bottom:4px solid transparent;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.btn{border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:12px;min-height:44px;padding:0 14px;font:600 16px Barlow,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-direction:column}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.btn.ball{background:var(--ball);color:var(--ball-ink);border-color:var(--ball)}
+.btn.wide{flex:1;min-height:56px;font-size:18px}
+.btn:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid var(--go);outline-offset:2px}
+.steps{display:grid;gap:10px;margin:16px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;counter-increment:s}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ball);color:var(--ball-ink);font:700 18px "Barlow Condensed",sans-serif}
+.steps li.done::before{content:"✓";background:var(--go);color:#fff}
+.stage{position:relative;margin:12px auto 0;background:#000;border-radius:12px;overflow:hidden;max-width:100%}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage canvas{touch-action:none}
+.callout{background:var(--card);border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:600}
+.callout.go{background:var(--ball);color:var(--ball-ink)}
+.bar{height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--go)}
+#meter{transition:none}
+#scrub{border:0;padding:0;min-height:36px}
+.marks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.marks .btn{min-height:56px}
+.mk{font-size:13px;color:var(--mute);display:block;font-weight:400}
+#passes{display:grid;gap:8px;margin-top:12px}
+.pass{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:var(--card);border-radius:12px;padding:10px 12px}
+.pass.on{outline:3px solid var(--ball-ink);outline-offset:-3px}
+:root[data-theme=dark] .pass.on{outline-color:var(--ball)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pass.on{outline-color:var(--ball)}}
+.pass .res{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.pass .acts{display:flex;gap:6px}
+.pass input{border-color:var(--line);grid-column:1/-1}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+summary{font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.pad{border:0;border-radius:18px;min-height:clamp(150px,30vh,240px);font:700 clamp(22px,6vw,30px)/1.1 "Barlow Condensed",sans-serif;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;padding:12px}
+.pad small{display:block;font:400 14px Barlow,sans-serif;margin-top:6px;opacity:.8}
+#padIn{background:var(--ball);color:var(--ball-ink)}
+#padOut{background:var(--ink);color:var(--bg)}
+.pad.hit{outline:6px solid var(--go);outline-offset:-6px}
+.dogs{display:grid;gap:10px;margin-top:16px}
+.dog{display:grid;grid-template-columns:7em minmax(0,1fr) 5.5em;gap:10px;align-items:center}
+.track{position:relative;height:28px;background:var(--card);border-radius:6px}
+.track i{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--ink)}
+.track b{position:absolute;top:4px;bottom:4px;border-radius:4px}
+.dog .num{font-size:22px;text-align:right}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+.empty{color:var(--mute);padding:16px 0}
+dialog{border:0;border-radius:16px;padding:20px;max-width:340px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+footer{color:var(--mute);font-size:13px}
+@media(max-width:480px){.setup{grid-template-columns:1fr 1fr}.setup .leg{grid-column:1/-1}.dog{grid-template-columns:5em minmax(0,1fr) 4.5em}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){#dogOut{transition:transform .35s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>Pawcision</h1>
+    <div class="seg" role="group" aria-label="Units">
+      <button id="uM" aria-pressed="true">Metres</button><button id="uF" aria-pressed="false">Feet</button>
+    </div>
+    <div class="setup">
+      <div><label for="dog">Outgoing dog</label><input id="dog" list="dogList" autocomplete="off" placeholder="Name"><datalist id="dogList"></datalist></div>
+      <div><label for="speed" id="speedLbl">Speed at the line</label><input id="speed" type="number" inputmode="decimal" step="0.5" min="1"></div>
+      <div class="leg"><label for="leg">Pass</label>
+        <select id="leg"><option>Dog 1 → 2</option><option>Dog 2 → 3</option><option>Dog 3 → 4</option><option>Re-run</option></select></div>
+    </div>
+  </div>
+</header>
+
+<div class="band result" aria-live="polite">
+  <div class="wrap">
+    <svg viewBox="100 0 400 160" role="img" aria-label="Where the outgoing dog was when the incoming dog crossed the line">
+      <line x1="0" y1="138" x2="600" y2="138" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/>
+      <line x1="300" y1="8" x2="300" y2="146" stroke="#e2f04a" stroke-width="4" stroke-dasharray="10 6"/>
+      <text x="306" y="156" fill="#e2f04a" font-size="14" font-family="Barlow,sans-serif">Start line</text>
+      <text x="106" y="22" fill="currentColor" fill-opacity=".6" font-size="13" font-family="Barlow,sans-serif">← Course</text>
+      <text x="494" y="22" text-anchor="end" fill="currentColor" fill-opacity=".6" font-size="13" font-family="Barlow,sans-serif">Run-back →</text>
+      <g transform="translate(300 86)">
+        <path d="M0 6c-6-2-12-1-16 3l-4-8c-3-4-9-3-10 1l-2 6c-8 0-16 2-22 6l-40 2c-6-3-12-1-14 3l14 3c-3 6-2 14 3 20l-6 18h9l7-16 30 0 6 16h9l-4-18c8-4 14-10 18-18 6 0 12-3 14-8l12-3z" fill="#e2f04a"/>
+        <text x="-60" y="-8" text-anchor="middle" fill="#e2f04a" font-size="14" font-family="Barlow,sans-serif">Incoming</text></g>
+      <g id="dogOut" transform="translate(300 0)"><g transform="translate(0 34) scale(-1 1)">
+        <path d="M0 6c-6-2-12-1-16 3l-4-8c-3-4-9-3-10 1l-2 6c-8 0-16 2-22 6l-40 2c-6-3-12-1-14 3l14 3c-3 6-2 14 3 20l-6 18h9l7-16 30 0 6 16h9l-4-18c8-4 14-10 18-18 6 0 12-3 14-8l12-3z" fill="currentColor"/></g>
+        <text x="60" y="30" text-anchor="middle" fill="currentColor" font-size="14" font-family="Barlow,sans-serif">Outgoing</text></g>
+    </svg>
+    <div class="big"><span class="num" id="dist">0.45 m</span><span class="verdict late" id="verdict">Late</span></div>
+    <p class="advice" id="advice">Release a touch sooner.</p>
+    <p class="sub" id="meta">Example pass. Yours will show here.</p>
+  </div>
+</div>
+
+<div class="band">
+  <div class="wrap">
+    <nav role="tablist">
+      <button role="tab" id="tVid" aria-selected="true">Film</button>
+      <button role="tab" id="tLog" aria-selected="false">Log</button>
+      <button role="tab" id="tTap" aria-selected="false">Tap</button>
+    </nav>
+
+    <section id="pVid">
+      <ol class="steps">
+        <li id="s1">Stand the phone side-on to the start line, on a tripod or fence clamp, with the line in view. Press Start live camera, or film the race in slow motion and open the clip.</li>
+        <li id="s2">Open the clip here. The app finds the start line and draws it. Drag it if it's off, and add the 5 ft line in the run-back for exact distances. Keep the phone still and it remembers both lines.</li>
+        <li id="s3">Press Find the crossovers. The app picks out every changeover in the race, finds both dogs and measures each pass.</li>
+      </ol>
+      <div class="row">
+        <button class="btn ball wide" id="liveBtn">Start live camera</button>
+        <button class="btn" id="newRace" hidden>New race</button>
+      </div>
+      <div id="liveBox" hidden>
+        <p class="hint" id="liveState">Watching the line…</p>
+        <div class="bar"><i id="meter"></i></div>
+      </div>
+      <div class="row">
+        <label class="btn solid wide" for="file">Or open a recorded clip</label>
+        <input id="file" type="file" accept="video/*" capture="environment" style="position:absolute;opacity:0;width:1px;height:1px">
+      </div>
+      <div class="row">
+        <div style="flex:1;min-width:150px"><label for="slow">Filmed at</label>
+          <select id="slow"><option value="1">Normal speed</option><option value="2">60 fps</option><option value="4" selected>Slow-mo 120 fps</option><option value="8">Slow-mo 240 fps</option></select></div>
+        <div style="flex:1;min-width:150px"><label for="markD" id="markLbl">Run-back marker</label><input id="markD" type="number" inputmode="decimal" step="0.1" min="0.1"></div>
+      </div>
+      <div class="stage" id="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
+      <div class="callout" id="say" hidden></div>
+      <div class="bar" id="bar" hidden><i id="barI"></i></div>
+      <div id="ctl" hidden>
+        <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Video position">
+        <div class="row">
+          <button class="btn" id="b10">−10</button><button class="btn" id="b1">− frame</button>
+          <button class="btn" id="play">Play</button>
+          <button class="btn" id="f1">+ frame</button><button class="btn" id="f10">+10</button>
+        </div>
+        <div class="row"><button class="btn ball wide" id="find">Find the crossovers</button></div>
+        <div id="passes"></div>
+        <div class="row">
+          <button class="btn" id="recal">Find start line again</button>
+          <button class="btn" id="addMark">Add 5 ft line</button>
+          <div id="sideBox" style="flex:1;min-width:160px"><label for="side">Run-back is on the</label><select id="side"><option value="-1">Right of the line</option><option value="1">Left of the line</option></select></div>
+        </div>
+        <p class="hint">Drag a line sideways to move it. Without the 5 ft line, distance comes from the time gap × the dog's speed above.</p>
+        <div class="row"><button class="btn" id="vSave" disabled>Save to log</button></div>
+        <details id="manual">
+          <summary>Mark it by hand instead</summary>
+          <p class="hint">Step to the frame where each nose reaches the line and press its button.</p>
+          <div class="marks">
+            <button class="btn" id="mOut">Outgoing at line<span class="mk" id="mOutT">not marked</span></button>
+            <button class="btn" id="mIn">Incoming at line<span class="mk" id="mInT">not marked</span></button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="pLog" hidden>
+      <div class="dogs" id="dogs"></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>When</th><th>Dog</th><th>Pass</th><th>Result</th><th>How</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="row"><button class="btn" id="copy">Copy log</button><button class="btn" id="clear">Clear log</button><span id="copied"></span></div>
+    </section>
+
+    <section id="pTap" hidden>
+      <p class="hint">For when you can't film. Tap each dog as its nose crosses, in any order. Thumbs are slower than a camera, about a tenth of a second, so treat these as a rough guide.</p>
+      <div class="pads">
+        <button class="pad" id="padOut">Outgoing<small>nose crosses the line</small></button>
+        <button class="pad" id="padIn">Incoming<small>nose crosses the line</small></button>
+      </div>
+      <div class="row"><span id="status">Ready.</span></div>
+      <div class="row"><button class="btn" id="tapReset">Reset</button><button class="btn" id="undo" hidden>Undo last save</button></div>
+    </section>
+  </div>
+</div>
+
+<footer class="band"><div class="wrap">Early means the outgoing dog's nose crossed the line before the incoming dog's. Dog detection runs on this phone; the first use downloads a 24 MB detector. Passes are saved on this phone only.</div></footer>
+
+<dialog id="dlg"><p>Clear every saved pass?</p><div class="row"><button class="btn solid" id="dlgYes">Clear</button><button class="btn" id="dlgNo">Cancel</button></div></dialog>
+
+<script src="lib/tf.min.js" defer></script>
+<script src="lib/coco-ssd.min.js" defer></script>
+<script>
+window.addEventListener('DOMContentLoaded',()=>{
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('xg.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('xg.'+k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FT=3.28084, TIGHT=0.3, DEF_SPEED=8, DEF_MARK=1.524; // tight band and speed are guesses; the run-back marker is 5 ft from the line
+let units=store.get('units','m'), speeds=store.get('speeds',{}), log=store.get('log',[]);
+let calib=store.get('lines',null), markD=store.get('markD',DEF_MARK);
+
+const uLen=()=>units==='m'?' m':' ft';
+function fmtD(m){const v=units==='m'?m:m*FT;return Math.abs(v).toFixed(units==='m'?2:1)+uLen()}
+function curSpeed(){const v=parseFloat($('speed').value);if(!(v>0))return DEF_SPEED;return units==='m'?v:v/FT}
+function showInputs(){const s=speeds[$('dog').value.trim()]||DEF_SPEED;
+  $('speed').value=units==='m'?s.toFixed(1):(s*FT).toFixed(0);$('speedLbl').textContent='Speed at the line ('+(units==='m'?'m/s':'ft/s')+')';
+  $('markD').value=units==='m'?markD.toFixed(2):(markD*FT).toFixed(1);$('markLbl').textContent='Run-back marker ('+(units==='m'?'m':'ft')+' from line)'}
+function setUnits(u){units=u;store.set('units',u);$('uM').setAttribute('aria-pressed',u==='m');$('uF').setAttribute('aria-pressed',u==='ft');showInputs();if(last)show(last);renderLog()}
+
+// d = metres the outgoing nose was past the line when the incoming nose crossed (positive = early)
+function judge(e){const d=e.dist!=null?e.dist:e.gap*e.spd;
+  if(d>0.02) return {d,cls:'early',word:'Early',adv:'Fault risk. Hold the dog back about '+fmtD(d)+' longer in the incoming run.'};
+  if(-d<=TIGHT) return {d,cls:'tight',word:'Tight pass',adv:'Nose to nose within '+fmtD(TIGHT)+'. Keep this release point.'};
+  return {d,cls:'late',word:'Late',adv:'Release about '+fmtD(-d-TIGHT/2)+' sooner to tighten it.'};}
+let last=null;
+const HOW={tap:'taps',video:'marked by hand',auto:'found automatically'};
+function show(e){last=e;const j=judge(e);
+  $('dist').textContent=Math.abs(j.d)<0.02?(units==='m'?'0.00 m':'0.0 ft'):fmtD(j.d);
+  $('verdict').textContent=j.word;$('verdict').className='verdict '+j.cls;$('advice').textContent=j.adv;
+  $('meta').textContent=(e.dog||'Unnamed dog')+' · '+e.leg+' · '+(HOW[e.how]||e.how)+' · '+(e.gap>0?'+':'')+e.gap.toFixed(3)+' s'+(e.note?' · '+e.note:'');
+  const px=Math.max(-180,Math.min(180,j.d*40));$('dogOut').setAttribute('transform','translate('+(300-px)+' 0)');}
+function entry(gap,how,extra){const dog=$('dog').value.trim();return Object.assign({dog,leg:$('leg').value,gap,spd:curSpeed(),how},extra||{})}
+function save(e){e.t=Date.now();if(e.dog&&e.how!=='auto'){speeds[e.dog]=e.spd;store.set('speeds',speeds)}
+  log.unshift(e);store.set('log',log);show(e);renderLog()}
+
+// ---------- video
+const v=$('vid'),ov=$('ov'),cx=ov.getContext('2d');
+const factor=()=>+$('slow').value;
+const STEP=1/30;
+let live=null,url=null,frames=[],found=null,passes=[],mOut=null,mIn=null,drag=null;
+function say(t,go){$('say').hidden=!t;$('say').textContent=t||'';$('say').className='callout'+(go?' go':'')}
+function stepsDone(){$('s1').className=v.src?'done':'';$('s2').className=calib?'done':'';$('s3').className=passes.length?'done':''}
+
+$('file').onchange=()=>{const f=$('file').files[0];if(!f)return;if(live)stopLive();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);
+  frames=[];found=null;passes=[];$('passes').innerHTML='';mOut=mIn=null;markText();v.src=url;$('vSave').disabled=true};
+v.onloadedmetadata=()=>{$('stage').hidden=false;$('ctl').hidden=false;
+  $('stage').style.aspectRatio=v.videoWidth+'/'+v.videoHeight;$('stage').style.width='min(100%, calc(60vh * '+(v.videoWidth/v.videoHeight)+'))';
+  if(!live){const p=v.play();if(p)p.then(()=>{v.pause();v.currentTime=0}).catch(()=>{})}
+  stepsDone();requestAnimationFrame(draw)};
+v.onloadeddata=()=>{if(live)return;if(!calib){setTimeout(autoLines,150)}else{say('Lines loaded from last time. If the phone has moved, drag them or press Find start line again.');lineUi()}};
+v.ontimeupdate=()=>{if(v.duration)$('scrub').value=Math.round(v.currentTime/v.duration*1000);draw()};
+v.addEventListener('seeked',draw);
+$('scrub').oninput=()=>{v.pause();v.currentTime=$('scrub').value/1000*v.duration};
+const seek=n=>{v.pause();v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+n*STEP))};
+$('b10').onclick=()=>seek(-10);$('b1').onclick=()=>seek(-1);$('f1').onclick=()=>seek(1);$('f10').onclick=()=>seek(10);
+$('play').onclick=()=>{if(v.paused){v.playbackRate=0.5;v.play();$('play').textContent='Pause';(function loop(){draw();if(!v.paused)requestAnimationFrame(loop)})()}else v.pause()};
+v.onpause=()=>$('play').textContent='Play';
+
+// lines: start line and optional run-back marker, stored as fractions of the frame width
+function saveLines(){store.set('lines',calib);lineUi();stepsDone();draw()}
+function lineUi(){const has=calib&&calib.fx!=null;$('addMark').textContent=has?'Remove 5 ft line':'Add 5 ft line';$('sideBox').hidden=has;if(calib)$('side').value=String(calib.course||-1)}
+// look for bright painted or taped stripes running top to bottom; strongest is taken as the start line
+function ridges(){const w=320,h=Math.max(1,Math.round(w*v.videoHeight/v.videoWidth)),cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const c2=cv.getContext('2d',{willReadFrequently:true});c2.drawImage(v,0,0,w,h);const d=c2.getImageData(0,0,w,h).data;
+  const col=new Float32Array(w),y0=Math.round(h*.25);
+  for(let y=y0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;col[x]+=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2]}
+  for(let x=0;x<w;x++)col[x]/=(h-y0);
+  const r=[];for(let x=8;x<w-8;x++){const ridge=col[x]-(col[x-7]+col[x+7])/2;if(ridge>6)r.push({x,ridge})}
+  r.sort((p,q)=>q.ridge-p.ridge);const out=[];r.forEach(p=>{if(out.every(o=>Math.abs(o.x-p.x)>w*.06))out.push(p)});
+  return out.slice(0,2).map(p=>(p.x+0.5)/w)}
+function autoLines(){let found2=[];try{found2=ridges()}catch(e){}
+  const keepMark=calib&&calib.fx!=null?calib.fx:null;
+  calib={sx:found2.length?found2[0]:0.5,fx:keepMark,course:calib&&calib.course||-1};saveLines();
+  say(found2.length?'Start line found and drawn in yellow. Drag it if it\'s not quite on the line.':'Couldn\'t spot the start line, so it\'s in the middle. Drag it onto the line.',true)}
+$('recal').onclick=autoLines;
+$('addMark').onclick=()=>{if(!calib)return;
+  if(calib.fx!=null){calib.fx=null;saveLines();return}
+  let cand=[];try{cand=ridges().filter(x=>Math.abs(x-calib.sx)>.04)}catch(e){}
+  calib.fx=cand.length?cand[0]:Math.min(.95,Math.max(.05,calib.sx-(calib.course||-1)*.2));saveLines();
+  say('5 ft line added in white. Drag it onto the 5 ft marker in the run-back.',true)};
+$('side').onchange=()=>{if(calib){calib.course=+$('side').value;saveLines()}};
+const fracX=ev=>{const r=ov.getBoundingClientRect();return Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width))};
+ov.addEventListener('pointerdown',ev=>{if(!calib)return;const x=fracX(ev),tol=36/ov.getBoundingClientRect().width;
+  const ds=Math.abs(x-calib.sx),dm=calib.fx!=null?Math.abs(x-calib.fx):9;
+  if(Math.min(ds,dm)>tol)return;drag=ds<=dm?'sx':'fx';ov.setPointerCapture(ev.pointerId);ev.preventDefault()});
+ov.addEventListener('pointermove',ev=>{if(!drag)return;calib[drag]=fracX(ev);draw()});
+const endDrag=()=>{if(drag){drag=null;saveLines()}};
+ov.addEventListener('pointerup',endDrag);ov.addEventListener('pointercancel',endDrag);
+$('markD').addEventListener('change',()=>{const x=parseFloat($('markD').value);if(x>0){markD=units==='m'?x:x/FT;store.set('markD',markD)}});
+
+// pure geometry, in video pixels
+function geom(c,W){const lx=()=>c.sx*W, hasM=c.fx!=null;
+  const course=hasM?(-Math.sign(c.fx-c.sx)||-1):(c.course||-1); // +1: course is to the right of the line
+  return {lx,course,pxPerM:hasM?Math.abs(c.fx-c.sx)*W/markD:null}}
+
+// track dogs across frames and find when each nose reaches the line
+function solve(frames,c,W,H,step=STEP){
+  const g=geom(c,W), tracks=[];
+  frames.forEach((f,fi)=>{const used=new Set();
+    f.boxes.forEach(bx=>{const cxp=bx[0]+bx[2]/2,cyp=bx[1]+bx[3]/2;let best=null,bd=W*0.2;
+      tracks.forEach(t=>{if(used.has(t)||fi-t.lastI>6)return;const p=t.pts[t.pts.length-1];const d=Math.hypot(p.cx-cxp,(p.cy-cyp)*1.5);if(d<bd){bd=d;best=t}});
+      if(!best){best={pts:[],lastI:fi};tracks.push(best)}used.add(best);best.lastI=fi;best.pts.push({t:f.t,cx:cxp,cy:cyp,b:bx})})});
+  // s: how far the nose is past the line, in px, positive once over
+  const lead=(p,dir)=>{const ly=g.lx(p.cy);return dir>0?(p.b[0]+p.b[2]-ly):(ly-p.b[0])};
+  function fit(pts){const n=pts.length,mt=pts.reduce((s,p)=>s+p.t,0)/n,ms=pts.reduce((s,p)=>s+p.s,0)/n;
+    let num=0,den=0;pts.forEach(p=>{num+=(p.t-mt)*(p.s-ms);den+=(p.t-mt)**2});const k=den?num/den:0;return {k,at:t=>ms+k*(t-mt)}}
+  function cross(t,dir){const pts=t.pts.map(p=>({t:p.t,s:lead(p,dir)}));
+    for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i];if(p.s<=0&&q.s>0){const tc=p.t+(q.t-p.t)*(-p.s)/(q.s-p.s);return {tc,pts,est:false}}}
+    // dogs often hide behind each other at the line: extend the straight run from the nearest detections
+    const before=pts.filter(p=>p.s<=0).slice(-6), after=pts.filter(p=>p.s>0).slice(0,6);
+    const use=before.length>=3?before:after.length>=3?after:null;if(!use)return null;
+    const f=fit(use);if(f.k<=0)return null;const tc=use[0].t+(0-f.at(use[0].t))/f.k;
+    const edge=before.length>=3?before[before.length-1].t:after[0].t;if(Math.abs(tc-edge)>8*step)return null;
+    return {tc,pts,est:true}}
+  const cand=role=>{const dir=role==='in'?-g.course:g.course;
+    return tracks.filter(t=>t.pts.length>=3&&(t.pts[t.pts.length-1].cx-t.pts[0].cx)*dir>W*0.03)
+      .map(t=>Object.assign({t,dir},cross(t,dir)||{})).filter(x=>x.tc!=null).sort((x,y)=>y.t.pts.length-x.t.pts.length)[0]};
+  const inc=cand('in'), out=cand('out');
+  if(!inc||!out)return {ok:false,tracks,g,inc,out,why:!inc&&!out?'Could not follow either dog to the line.':!inc?'Could not follow the incoming dog to the line.':'Could not follow the outgoing dog to the line.'};
+  // where the outgoing nose was when the incoming nose crossed
+  const near=out.pts.slice().sort((p,q)=>Math.abs(p.t-inc.tc)-Math.abs(q.t-inc.tc)).slice(0,6);
+  const f=fit(near);
+  return {ok:true,tracks,g,inc,out,distPx:f.at(inc.tc),gapV:inc.tc-out.tc,est:inc.est||out.est,speedPx:f.k}}
+
+let model=null;
+async function getModel(){if(model)return model;
+  if(!window.cocoSsd||!window.tf)throw new Error('The detector did not load. Check your connection and reload.');
+  say('Loading the dog detector (first time only, about 18 MB)…');
+  // weights are stored as base64 text files beside the page, so they load from this page's own files
+  const handler={load:async()=>{const j=await (await fetch('model/model.json')).json();
+    const paths=j.weightsManifest.flatMap(g=>g.paths),parts=[];let total=0;
+    for(let i=0;i<paths.length;i++){say('Loading the dog detector (first time only): part '+(i+1)+' of '+paths.length+'…');
+      const bin=atob(await (await fetch('model/'+paths[i])).text()),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);parts.push(u);total+=u.length}
+    const all=new Uint8Array(total);let o=0;parts.forEach(u=>{all.set(u,o);o+=u.length});
+    return {modelTopology:j.modelTopology,format:j.format,generatedBy:j.generatedBy,convertedBy:j.convertedBy,signature:j.signature,userDefinedMetadata:j.userDefinedMetadata,modelInitializer:j.modelInitializer,weightSpecs:j.weightsManifest.flatMap(g=>g.weights),weightData:all.buffer}}};
+  model=await cocoSsd.load({base:'lite_mobilenet_v2',modelUrl:handler});return model}
+const seekTo=t=>new Promise(r=>{const done=()=>{v.removeEventListener('seeked',done);r()};v.addEventListener('seeked',done);v.currentTime=t});
+
+// pass 1: play the clip fast and watch a strip either side of the start line.
+// A changeover is when both strips move at once; the start and finish only have one dog there.
+function scan(){return new Promise(res=>{
+  const w=160,h=Math.max(1,Math.round(w*v.videoHeight/v.videoWidth)),cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const c2=cv.getContext('2d',{willReadFrequently:true}),g=geom(calib,w);
+  const sw=Math.max(4,Math.min(w*.2,g.pxPerM?1.5*g.pxPerM:w*.12)),lx=g.lx(),cs=g.course;
+  const course=[Math.round(cs>0?lx+1:lx-sw),Math.round(cs>0?lx+sw:lx-1)],back=[Math.round(cs>0?lx-sw:lx+1),Math.round(cs>0?lx-1:lx+sw)];
+  let prev=null,lastT=-1;const out=[];
+  const strip=(cur,[x0,x1])=>{let sum=0,n=0;for(let y=0;y<h;y++)for(let x=Math.max(0,x0);x<=Math.min(w-1,x1);x++){const i=y*w+x;sum+=Math.abs(cur[i]-prev[i]);n++}return n?sum/n:0};
+  const grab=()=>{if(v.currentTime===lastT)return;lastT=v.currentTime;c2.drawImage(v,0,0,w,h);const d=c2.getImageData(0,0,w,h).data,cur=new Float32Array(w*h);
+    for(let i=0;i<w*h;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
+    if(prev)out.push({t:v.currentTime,a:strip(cur,course),b:strip(cur,back)});prev=cur;
+    $('barI').style.width=(v.currentTime/v.duration*100)+'%'};
+  let done=false;const finish=()=>{if(done)return;done=true;v.onended=null;v.pause();v.playbackRate=1;res(out)};
+  (function loop(){if(v.ended||v.currentTime>=v.duration-0.02){finish();return}grab();requestAnimationFrame(loop)})();
+  v.onended=finish;try{v.playbackRate=8}catch(e){}const p=v.play();if(p)p.catch(finish)})}
+function pickPasses(sm,f){if(sm.length<5)return [];
+  const avg=(i,k)=>{const n=sm.slice(Math.max(0,i-1),i+2);return n.reduce((q,x)=>q+x[k],0)/n.length};
+  const sc=sm.map((s,i)=>Math.min(avg(i,'a'),avg(i,'b')));
+  const sorted=sc.slice().sort((x,y)=>x-y),med=sorted[Math.floor(sorted.length/2)],max=sorted[sorted.length-1];
+  const thr=Math.max(med*3,max*.55,1);const peaks=[];
+  sc.forEach((x,i)=>{if(x>=thr&&x>=(sc[i-1]||0)&&x>=(sc[i+1]||0))peaks.push({t:sm[i].t,x})});
+  peaks.sort((p,q)=>q.x-p.x);const pick=[];peaks.forEach(p=>{if(pick.every(q=>Math.abs(q.t-p.t)>2*f))pick.push(p)});
+  return pick.slice(0,8).sort((p,q)=>p.t-q.t)}
+// pass 2: run the dog detector on frames around one moment
+async function detectWindow(m,t0,t1,step,cv,c2,sc,label){const fr=[],n=Math.max(1,Math.round((t1-t0)/step));
+  for(let i=0;i<=n;i++){const t=Math.min(v.duration-0.001,t0+i*step);await seekTo(t);c2.drawImage(v,0,0,cv.width,cv.height);
+    const det=await m.detect(cv,10,0.25);fr.push({t,boxes:det.filter(d=>d.class==='dog').map(d=>d.bbox.map(x=>x/sc))});
+    $('barI').style.width=(i/n*100)+'%';say(label+': frame '+(i+1)+' of '+(n+1))}
+  return fr}
+const LEGS=['Dog 1 → 2','Dog 2 → 3','Dog 3 → 4'];
+function passEntry(res,leg,dog){const f=live?1:factor(),ppm=res.g.pxPerM,extra={note:res.est?'estimated through overlap':''};
+  if(ppm){extra.dist=res.distPx/ppm;const spd=res.speedPx*f/ppm;if(spd>1)extra.spd=spd}
+  const e=entry(res.gapV/f,'auto',extra);e.leg=leg;e.dog=dog;if(!ppm)e.spd=speeds[dog]||curSpeed();return e}
+function renderPasses(){const order=store.get('order',{});
+  $('passes').innerHTML=passes.map((p,i)=>{const j=judge(p.e);return '<div class="pass'+(p.on?' on':'')+'"><div><strong>'+esc(p.e.leg)+'</strong> · <span class="res '+j.cls+'">'+j.word+' '+fmtD(j.d)+'</span>'+(p.e.note?'<span class="mk">'+esc(p.e.note)+'</span>':'')+'</div>'
+    +'<div class="acts"><button class="btn" data-show="'+i+'">Show</button><button class="btn solid" data-save="'+i+'"'+(p.saved?' disabled':'')+'>'+(p.saved?'Saved':'Save')+'</button></div>'
+    +'<input data-dog="'+i+'" list="dogList" placeholder="Outgoing dog" aria-label="Outgoing dog for '+esc(p.e.leg)+'" value="'+esc(p.e.dog||'')+'"></div>'}).join('')
+    +(passes.length>1?'<div class="row"><button class="btn" id="saveAll">Save all passes</button></div>':'')}
+$('passes').addEventListener('click',async ev=>{const sh=ev.target.closest('[data-show]'),sv=ev.target.closest('[data-save]');
+  if(sh){const p=passes[+sh.dataset.show];passes.forEach(q=>q.on=q===p);found=p.res;show(p.e);renderPasses();if(!p.live){await seekTo(p.res.inc.tc);draw()}}
+  if(sv)savePass(+sv.dataset.save);
+  if(ev.target.id==='saveAll')passes.forEach((p,i)=>{if(!p.saved)savePass(i)})});
+$('passes').addEventListener('change',ev=>{const d=ev.target.dataset.dog;if(d==null)return;const p=passes[+d];
+  const nm=ev.target.value.trim(),old=p.e;p.e=passEntry(p.res,old.leg,nm);const o=store.get('order',{});o[old.leg]=nm;store.set('order',o);renderPasses()});
+function savePass(i){const p=passes[i];if(p.saved)return;save(Object.assign({},p.e));p.saved=true;renderPasses()}
+
+$('find').onclick=async()=>{
+  if(!calib){autoLines();return}
+  $('find').disabled=true;v.pause();passes=[];$('passes').innerHTML='';
+  try{const m=await getModel();
+    const W=v.videoWidth,H=v.videoHeight,sc=Math.min(1,640/W),cv=document.createElement('canvas');cv.width=Math.round(W*sc);cv.height=Math.round(H*sc);const c2=cv.getContext('2d');
+    const f=factor(),step=Math.max(STEP,f/60),half=0.5*f; // detector looks at 60 real frames a second, half a second either side
+    frames=[];found=null;$('bar').hidden=false;
+    let moments=[];
+    if(v.duration>3*f){say('Scanning the race for changeovers…');await seekTo(0);moments=pickPasses(await scan(),f)}
+    if(!moments.length)moments=[{t:v.duration<=3*f?v.duration/2:v.currentTime}];
+    const order=store.get('order',{}),fails=[];
+    for(let k=0;k<moments.length;k++){const t=moments[k].t,win=v.duration<=3*f&&moments.length===1?[0,v.duration]:[Math.max(0,t-half),Math.min(v.duration,t+half)];
+      const fr=await detectWindow(m,win[0],win[1],step,cv,c2,sc,'Pass '+(k+1)+' of '+moments.length);frames=frames.concat(fr);
+      const res=solve(fr,calib,W,H,step);if(!res.ok){fails.push(t);continue}
+      const leg=LEGS[passes.length]||'Re-run',dog=order[leg]||'';passes.push({res,e:passEntry(res,leg,dog)})}
+    $('bar').hidden=true;
+    if(!passes.length){say('Could not follow both dogs through a changeover. Try filming side-on with less overlap, or mark it by hand below.');$('manual').open=true}
+    else{passes[0].on=true;found=passes[0].res;show(passes[0].e);renderPasses();await seekTo(found.inc.tc);
+      say('Found '+passes.length+(passes.length===1?' pass':' passes')+'. Add each outgoing dog\'s name, then save.'+(fails.length?' '+fails.length+' more moment'+(fails.length>1?'s':'')+' looked like a pass but the dogs could not be followed; mark '+(fails.length>1?'them':'it')+' by hand if needed.':''),true)}
+  }catch(err){$('bar').hidden=true;say((err&&err.message)||'Something went wrong. Mark it by hand below.');$('manual').open=true}
+  $('find').disabled=false;stepsDone();draw()};
+
+function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  if(ov.width!==Math.round(r.width*dpr)){ov.width=Math.round(r.width*dpr);ov.height=Math.round(r.height*dpr)}
+  const W=v.videoWidth,H=v.videoHeight,k=ov.width/W;cx.clearRect(0,0,ov.width,ov.height);cx.lineWidth=3*dpr;cx.font=(14*dpr)+'px Barlow,sans-serif';
+  const vline=(fx,col,lab)=>{const x=fx*ov.width;cx.strokeStyle=col;cx.lineWidth=(drag?4:3)*dpr;cx.beginPath();cx.moveTo(x,0);cx.lineTo(x,ov.height);cx.stroke();
+    cx.fillStyle=col;cx.beginPath();cx.arc(x,ov.height/2,10*dpr,0,7);cx.fill();
+    const tw=cx.measureText(lab).width,tx=Math.min(ov.width-tw-6*dpr,Math.max(6*dpr,x-tw/2));cx.fillStyle='#000a';cx.fillRect(tx-4*dpr,6*dpr,tw+8*dpr,20*dpr);cx.fillStyle=col;cx.fillText(lab,tx,21*dpr)};
+  if(calib){vline(calib.sx,'#e2f04a','Start line');if(calib.fx!=null)vline(calib.fx,'#ffffff',Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')}
+  cx.lineWidth=3*dpr;
+  if(live||!frames.length)return;
+  const fr=frames.reduce((b,f)=>Math.abs(f.t-v.currentTime)<Math.abs(b.t-v.currentTime)?f:b,frames[0]);
+  if(Math.abs(fr.t-v.currentTime)>Math.max(STEP,factor()/60))return;
+  fr.boxes.forEach(b=>{let col='#ffffff',lab='Dog';
+    if(found&&found.inc&&found.inc.t.pts.some(p=>p.b===b)){col='#e2f04a';lab='Incoming'}else if(found&&found.out&&found.out.t.pts.some(p=>p.b===b)){col='#ff6a5e';lab='Outgoing'}
+    cx.strokeStyle=col;cx.strokeRect(b[0]*k,b[1]*k,b[2]*k,b[3]*k);cx.fillStyle=col;cx.fillText(lab,b[0]*k+4*dpr,Math.max(16*dpr,b[1]*k-6*dpr))})}
+const ro=new ResizeObserver(draw);ro.observe($('stage'));
+
+// ---------- live camera
+// Keeps the last 1.5 s of small frames. When both sides of the line move at once, it waits a moment,
+// then runs the dog detector on the frames around that moment and adds the pass to the list.
+async function startLive(){
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}}});
+    live={st,buf:[],base:{a:0,b:0},bg:null,n:0,trig:null,cool:0,busy:false,leg:0};
+    if(url){URL.revokeObjectURL(url);url=null}v.removeAttribute('src');v.srcObject=st;await v.play();
+    passes=[];$('passes').innerHTML='';frames=[];found=null;
+    $('liveBtn').textContent='Stop camera';$('newRace').hidden=false;$('liveBox').hidden=false;$('scrub').hidden=true;
+    for(const id of ['b10','b1','play','f1','f10','find'])$(id).parentElement.hidden=true;
+    $('manual').hidden=true;
+    say(calib?'Camera on. Check the lines sit on the start line and 5 ft marker.':'Camera on. Finding the start line…',true);
+    getModel().then(()=>say('Ready. Results appear here as each changeover happens.',true)).catch(e=>say(e.message));
+    const tick=()=>{if(!live)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
+    tick();
+  }catch(e){say(location.protocol==='https:'&&!navigator.mediaDevices?'This browser has no camera access.':'The camera is blocked on this page. It works once the app is on its own site; until then, open a recorded clip.');stopLive()}}
+function stopLive(){if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());live=null;v.srcObject=null;
+  $('liveBtn').textContent='Start live camera';$('newRace').hidden=true;$('liveBox').hidden=true;$('scrub').hidden=false;
+  for(const id of ['b10','b1','play','f1','f10','find'])$(id).parentElement.hidden=false;$('manual').hidden=false}
+$('liveBtn').onclick=()=>live?stopLive():startLive();
+$('newRace').onclick=()=>{if(!live)return;live.leg=0;passes=[];$('passes').innerHTML='';say('New race. Watching the line.',true)};
+const LW=416, SW=160;
+const lc=document.createElement('canvas'),lx2=lc.getContext('2d',{willReadFrequently:true});
+const mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willReadFrequently:true});
+function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
+  if(!calib){autoLines();return}
+  const t=performance.now()/1000,lh=Math.round(LW*H/W),sh=Math.round(SW*H/W);
+  if(lc.width!==LW||lc.height!==lh){lc.width=LW;lc.height=lh;mc.width=SW;mc.height=sh;live.bg=null}
+  lx2.drawImage(v,0,0,LW,lh);live.buf.push({t,img:lx2.getImageData(0,0,LW,lh)});
+  while(live.buf.length&&live.buf[0].t<t-1.5)live.buf.shift();
+  // motion either side of the line
+  mx2.drawImage(v,0,0,SW,sh);const d=mx2.getImageData(0,0,SW,sh).data,cur=new Float32Array(SW*sh);
+  for(let i=0;i<SW*sh;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
+  // background model: a slowly updated picture of the empty scene; anything that differs is "something there"
+  const L=live;if(!L.bg||L.bg.length!==cur.length){L.bg=cur;L.n=0;return}L.n++;
+  const g=geom(calib,SW),sw=Math.max(4,Math.min(SW*.2,g.pxPerM?1.5*g.pxPerM:SW*.12)),x0=g.lx(),cs=g.course,bg=L.bg;
+  const occ=(a,b)=>{let on=0,n=0;for(let y=0;y<sh;y++)for(let x=Math.max(0,Math.round(a));x<=Math.min(SW-1,Math.round(b));x++){const i=y*SW+x;if(Math.abs(cur[i]-bg[i])>25)on++;n++}return n?on/n:0};
+  const ma=cs>0?occ(x0+1,x0+sw):occ(x0-sw,x0-1), mb=cs>0?occ(x0-sw,x0-1):occ(x0+1,x0+sw);
+  const thrA=Math.max(.04,L.base.a*3),thrB=Math.max(.04,L.base.b*3),lvl=L.n<30?0:Math.min(ma/thrA,mb/thrB);
+  $('meter').style.width=Math.min(100,lvl*100)+'%';$('meter').style.background=lvl>=1?'var(--red)':'var(--go)';
+  const rate=lvl<0.5?.03:.002;for(let i=0;i<cur.length;i++)bg[i]+=(cur[i]-bg[i])*rate;
+  if(lvl<0.5){L.base.a=L.base.a*.98+ma*.02;L.base.b=L.base.b*.98+mb*.02}
+  if(lvl>=1&&t>L.cool){if(!L.trig||lvl>L.trig.lvl)L.trig={t,lvl}}
+  if(L.trig&&t>L.trig.t+0.45&&!L.busy){const at=L.trig.t;L.trig=null;L.cool=at+1.5;analyseLive(at)}}
+async function analyseLive(at){const L=live;L.busy=true;$('liveState').textContent='Measuring the pass…';
+  try{const m=await getModel();const win=L.buf.filter(f=>f.t>=at-0.45&&f.t<=at+0.45);
+    const fr=[];for(const f of win){const det=await m.detect(f.img,10,0.25);fr.push({t:f.t,boxes:det.filter(d=>d.class==='dog').map(d=>d.bbox)})}
+    const W=win.length?win[0].img.width:LW,H=win.length?win[0].img.height:1,step=win.length>1?(win[win.length-1].t-win[0].t)/(win.length-1):1/30;
+    const res=solve(fr,calib,W,H,step);
+    if(res.ok&&live===L){const order=store.get('order',{}),leg=LEGS[L.leg]||'Re-run';L.leg++;
+      const p={res,live:true,e:passEntry(res,leg,order[leg]||'')};p.e.gap=res.gapV;passes.forEach(q=>q.on=false);p.on=true;passes.push(p);show(p.e);renderPasses();
+      say(leg+': '+judge(p.e).word+' '+fmtD(judge(p.e).d)+'. Watching for the next changeover.',true)}
+    else if(live===L)say('Something crossed the line but both dogs could not be followed. Still watching.')
+  }catch(e){say(e.message)}
+  L.busy=false;$('liveState').textContent='Watching the line…'}
+
+// manual marking
+function markText(){$('mOutT').textContent=mOut==null?'not marked':mOut.toFixed(3)+' s';$('mInT').textContent=mIn==null?'not marked':mIn.toFixed(3)+' s';
+  if(mOut!=null&&mIn!=null){const e=entry((mIn-mOut)/factor(),'video');show(e);$('vSave').disabled=false;$('vSave').onclick=()=>{save(e);$('vSave').disabled=true;say('Saved to the log.')}}}
+$('mOut').onclick=()=>{mOut=v.currentTime;markText()};
+$('mIn').onclick=()=>{mIn=v.currentTime;markText()};
+$('slow').onchange=()=>{store.set('slow',$('slow').value);markText()};
+
+// ---------- tap mode
+let first=null;
+function tap(which,ev){ev.preventDefault();const now=performance.now();const el=$(which==='out'?'padOut':'padIn');
+  if(!first||first.which===which){first={which,t:now};$('padOut').classList.remove('hit');$('padIn').classList.remove('hit');el.classList.add('hit');$('status').textContent=(which==='out'?'Outgoing':'Incoming')+' marked. Now the other dog.';return}
+  const dt=(now-first.t)/1000,gap=first.which==='out'?dt:-dt;first=null;
+  $('padOut').classList.remove('hit');$('padIn').classList.remove('hit');
+  if(dt>3){$('status').textContent='More than 3 s apart, so not saved. Tap again.';return}
+  save(entry(gap,'tap'));$('status').textContent='Saved. Ready for the next pass.';$('undo').hidden=false}
+$('padOut').addEventListener('pointerdown',e=>tap('out',e));
+$('padIn').addEventListener('pointerdown',e=>tap('in',e));
+$('tapReset').onclick=()=>{first=null;$('padOut').classList.remove('hit');$('padIn').classList.remove('hit');$('status').textContent='Ready.'};
+$('undo').onclick=()=>{log.shift();store.set('log',log);renderLog();$('undo').hidden=true;$('status').textContent='Last pass removed.'};
+
+// ---------- log
+function renderLog(){
+  $('dogList').innerHTML=Object.keys(speeds).map(n=>'<option value="'+esc(n)+'">').join('');
+  if(!log.length){$('dogs').innerHTML='<p class="empty">No passes saved yet.</p>';$('rows').innerHTML='';return}
+  const names=[...new Set(log.map(e=>e.dog||'Unnamed'))];
+  $('dogs').innerHTML=names.map(n=>{const ds=log.filter(e=>(e.dog||'Unnamed')===n).map(e=>judge(e).d);
+    const avg=ds.reduce((a,b)=>a+b,0)/ds.length,lo=Math.min(...ds),hi=Math.max(...ds),sc=x=>50-Math.max(-48,Math.min(48,x*12));
+    const col=avg>0.02?'var(--red)':(-avg<=TIGHT?'var(--go)':'#b9c62a');
+    return '<div class="dog"><strong>'+esc(n)+'</strong><div class="track"><i></i><b style="left:'+sc(hi)+'%;width:'+Math.max(2,sc(lo)-sc(hi))+'%;background:'+col+'"></b></div><span class="num">'+(avg>0.02?'−':'+')+fmtD(avg)+'</span></div>'}).join('')
+    +'<p class="hint">Each bar is that dog\'s range of passes; left of centre is early. The number is the average: − early, + late.</p>';
+  $('rows').innerHTML=log.map((e,i)=>{const j=judge(e),d=new Date(e.t);
+    return '<tr><td>'+d.toLocaleDateString([],{day:'numeric',month:'short'})+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</td><td>'+esc(e.dog||'Unnamed')+'</td><td>'+esc(e.leg)+'</td><td class="'+j.cls+'" style="font-weight:600">'+j.word+' '+fmtD(j.d)+'</td><td>'+esc(HOW[e.how]||e.how)+'</td><td><button class="btn" data-del="'+i+'">Delete</button></td></tr>'}).join('')}
+$('rows').onclick=ev=>{const b=ev.target.closest('[data-del]');if(!b)return;log.splice(+b.dataset.del,1);store.set('log',log);renderLog()};
+$('copy').onclick=async()=>{const txt=log.map(e=>{const j=judge(e);return new Date(e.t).toLocaleString()+'\t'+(e.dog||'Unnamed')+'\t'+e.leg+'\t'+j.word+' '+fmtD(j.d)+'\t'+e.gap.toFixed(3)+' s\t'+(HOW[e.how]||e.how)}).join('\n');
+  try{await navigator.clipboard.writeText(txt);$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy is blocked here'}};
+$('clear').onclick=()=>{try{$('dlg').showModal()}catch(e){}};
+$('dlgNo').onclick=()=>$('dlg').close();
+$('dlgYes').onclick=()=>{log=[];store.set('log',log);renderLog();$('dlg').close()};
+
+// ---------- tabs, setup
+const tabs={tVid:'pVid',tLog:'pLog',tTap:'pTap'};
+Object.keys(tabs).forEach(t=>$(t).onclick=()=>{Object.entries(tabs).forEach(([b,p])=>{$(b).setAttribute('aria-selected',b===t);$(p).hidden=b!==t})});
+$('uM').onclick=()=>setUnits('m');$('uF').onclick=()=>setUnits('ft');
+$('dog').addEventListener('change',showInputs);
+$('speed').addEventListener('change',()=>{const n=$('dog').value.trim();if(n){speeds[n]=curSpeed();store.set('speeds',speeds)}});
+$('dog').value=store.get('lastDog','');$('dog').addEventListener('input',()=>store.set('lastDog',$('dog').value));
+$('slow').value=store.get('slow','4');
+setUnits(units);stepsDone();lineUi();
+if(log.length)show(log[0]);else{show({dog:'Example',leg:'Dog 1 → 2',gap:-0.056,spd:8,how:'auto'});$('meta').textContent='Example pass. Yours will show here.'}
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+window.__xg={_setPasses:a=>{passes=a.map((res,i)=>({res,e:passEntry(res,LEGS[i]||'Re-run','')}));passes[0].on=true;renderPasses()},pickPasses,scan,solve,getModel,ridges,autoLines,get calib(){return calib}};
+});
+</script>
+</body>
+</html>
