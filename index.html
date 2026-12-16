@@ -22,7 +22,12 @@ h1,h2,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif}
 .band{padding:16px max(16px,4vw)}
 .wrap{max-width:760px;margin:0 auto}
 header.top{background:var(--ball);color:var(--ball-ink);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,4vw)}
-header.top h1{font-size:28px;margin-right:auto}
+header.top h1{font-size:28px;line-height:1}
+.brand{margin-right:auto;display:grid;gap:4px}
+.by{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+header.top{flex-wrap:wrap}
+.fsb{white-space:nowrap}
+.by img{height:22px;width:auto;display:block}
 .fsb{min-height:40px;border-color:var(--ball-ink);color:var(--ball-ink)}
 .main{padding-top:12px}
 @media(orientation:landscape) and (max-height:600px){header.top{display:none}.main{padding-top:6px}.cam{margin-top:0}}
@@ -75,7 +80,7 @@ footer{color:var(--mute);font-size:13px}
 </head>
 <body>
 <header class="top">
-  <h1>Pawcision</h1>
+  <div class="brand"><h1>Pawcision</h1><div class="by"><span>by</span><img src="sirius-logo.png" alt="Sirius" width="66" height="22"><span>Racing Technologies</span></div></div>
   <button class="btn fsb" data-fs hidden>Full screen</button>
   <div class="seg" role="group" aria-label="Units"><button id="uM" aria-pressed="true">m</button><button id="uF" aria-pressed="false">ft</button></div>
 </header>
