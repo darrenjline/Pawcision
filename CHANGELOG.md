@@ -1,0 +1,47 @@
+# Pawcision change log
+
+Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
+
+## 0.9.0 (16 Dec 2026, 21:40)
+- Race results: swipe left and right between photos. A "Photo 2 of 3" line shows where you are. Previous and Next buttons removed.
+- New **Save images** button saves every photo of the race, with distances, to the phone. On Android they go to the Gallery's Downloads album.
+- The Photo sharpness hint now hides during a race.
+- README brought up to date, this change log added, and the version number shown in the app.
+
+## 0.8.0 (16 Dec 2026, 21:10 to 21:30)
+- The camera starts by itself when the app opens. A "Try the camera again" button only appears if it can't start.
+- Both lines appear straight away: the start line is found automatically and the 5 ft line is placed next to it, ready to drag. The Find start line and Add/Remove 5 ft line buttons are gone.
+- Zoom: the camera always opens at its widest. The slider is gone, and a "Zoom out" slider only appears on phones that can go wider than 1×.
+- "Motion blur" renamed to **Photo sharpness**, with a hint that sharper photos need more light.
+- Camera information line removed.
+
+## 0.7.0 (16 Dec 2026, 20:30 to 21:05)
+- Sirius Racing Technologies branding in the header.
+- Colours match the EJS Race Monitor: dark navy with green, red, blue and amber.
+- New app icon: the Sirius star on navy.
+- Dark status bar area when installed, instead of a white strip.
+- Camera controls lined up neatly.
+- Header subtitle temporarily "Shit Cross Recorder".
+
+## 0.6.0 (16 Dec 2026, 20:15)
+- Sharper pass photos: a faster shutter on phones that allow it, higher resolution capture, and the least blurred frame is picked for each photo.
+
+## 0.5.0 (16 Dec 2026, 19:55 to 20:10)
+- Camera zoom control and Switch lens button.
+- Front cameras that phones wrongly list as back lenses are skipped.
+
+## 0.4.0 (16 Dec 2026, 19:40 to 19:50)
+- Start and 5 ft lines can be slanted to match perspective: drag the ends, or the middle to move the whole line.
+- Full screen button.
+- App stripped down to the live race flow: Stop camera, Draw start line and More options removed.
+
+## 0.3.0 (16 Dec 2026, 18:20 to 18:40)
+- Race flow: **Start race** and **End race**. Each changeover is spotted automatically, measured (minus is early, plus is late) and photographed. End race shows the photos, and New race goes back to the camera.
+- No video is kept, only one photo per pass.
+- Clearer messages when the camera can't start.
+
+## 0.2.0 (16 Dec 2026, 18:10)
+- Camera-first screen that fills the frame when the phone is turned.
+
+## 0.1.0 (16 Dec 2026, 17:00)
+- First version on GitHub Pages: live camera, on-phone dog detector, start line and 5 ft line, works offline.

@@ -12,6 +12,8 @@ Distances are shown in metres or feet (m / ft switch at the top).
 
 Open it at **https://darrenjline.github.io/Pawcision/**
 
+What's changed in each version: see the [change log](CHANGELOG.md).
+
 ## Installing on a phone
 
 1. Open the link above in Chrome (Android) or Safari (iPhone).
@@ -41,6 +43,7 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 
 ## Files
 
+- `CHANGELOG.md`: what changed in each version.
 - `index.html`: the whole app (layout, camera, line tools, changeover detection, measuring, gallery).
 - `sw.js`: keeps the app on the phone for offline use. The cache name is bumped with each release.
 - `pawcision.webmanifest`, `pawcision-star-*.png`: install settings and app icon.
