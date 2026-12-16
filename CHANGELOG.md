@@ -2,6 +2,11 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.9.1 (16 Dec 2026, 21:55)
+- The camera view now labels each side of the start line: **RUN-BACK** on the 5 ft line's side and **COURSE (boxes)** on the other. The app uses this to tell the incoming dog from the outgoing one, so check that the labels match the lane.
+- Warning if the 5 ft line crosses the start line or sits too close to it. Start race won't begin until it's fixed.
+- Warning if the 5 ft line is moved to the other side of the start line, because that swaps which side counts as the run-back.
+
 ## 0.9.0 (16 Dec 2026, 21:40)
 - Race results: swipe left and right between photos. A "Photo 2 of 3" line shows where you are. Previous and Next buttons removed.
 - New **Save images** button saves every photo of the race, with distances, to the phone. On Android they go to the Gallery's Downloads album.

@@ -117,7 +117,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.9.0</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.9.1</p>
 </main>
 
 
@@ -162,7 +162,15 @@ v.onloadedmetadata=()=>{$('stage').hidden=false;$('lineTools').hidden=false;$('s
 function migrate(c){if(!c)return null;if(c.s)return c;const v2=x=>[{x,y:.15},{x,y:.85}];return {s:v2(c.sx),f:c.fx!=null?v2(c.fx):null,course:c.course||-1}}
 calib=migrate(calib);
 function xAt(l,y){const [a,b]=l;return Math.abs(b.y-a.y)<1e-6?(a.x+b.x)/2:a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y)}
-function saveLines(){store.set('lines',calib);lineUi();stepsDone();draw()}
+function saveLines(){store.set('lines',calib);lineUi();stepsDone();draw();lineWarn()}
+// the 5 ft line must sit in the run-back area and must not cross the start line; it also sets the scale
+function linesBad(){if(!calib||!calib.f)return '';const d0=xAt(calib.f,0)-xAt(calib.s,0),d1=xAt(calib.f,1)-xAt(calib.s,1);
+  if(Math.sign(d0)!==Math.sign(d1))return 'The white 5 ft line crosses the start line. Drag it so it sits wholly inside the run-back area.';
+  if(Math.min(Math.abs(d0),Math.abs(d1))<0.03)return 'The white 5 ft line is too close to the start line. Drag it onto the 5 ft mark in the run-back area.';return ''}
+let warned='',lastSide=0;function lineWarn(){const w=linesBad();
+  const side=calib&&calib.f?Math.sign(xAt(calib.f,.5)-xAt(calib.s,.5)):0;const flipped=!w&&lastSide&&side&&side!==lastSide;if(!w&&side)lastSide=side;
+  if(flipped){warned='';say('The 5 ft line is now on the other side of the start line, so the app treats that side as the run-back. Only keep it there if that is where the dogs come home, otherwise early and late will be swapped.');return}
+  if(w){say(w);warned=w}else if(warned){warned='';say('Lines look good. Check the RUN-BACK label is on the side the dogs come home to.',true)}}
 function lineUi(){}
 // the 5 ft line starts a little way into the run-back side of the start line; it is then dragged onto the mark
 function defaultMark(s){const mx=(s[0].x+s[1].x)/2,d=mx<0.5?0.28:-0.28;return s.map(p=>({x:Math.min(.97,Math.max(.03,p.x+d)),y:p.y}))}
@@ -339,6 +347,7 @@ const SW=160,mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willRea
 const raceBtn=$('raceBtn');
 raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
+  if(!live.racing&&linesBad()){say(linesBad());return}
   if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false});
     raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.'}
@@ -408,6 +417,13 @@ function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=d
     const mx=(l[0].x+l[1].x)/2*OW,my=(l[0].y+l[1].y)/2*OH;cx.lineWidth=4*dpr;cx.beginPath();cx.arc(mx,my,13*dpr,0,7);cx.stroke();
     const tw=cx.measureText(lab).width,tx=Math.min(OW-tw-6*dpr,Math.max(6*dpr,x0-tw/2));cx.fillStyle='#000a';cx.fillRect(tx-4*dpr,6*dpr,tw+8*dpr,20*dpr);cx.fillStyle=col;cx.fillText(lab,tx,21*dpr)};
   if(calib){vline(calib.s,'#ffcc70','Start line');if(calib.f)vline(calib.f,'#ffffff',Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')}
+  // name each side, so a 5 ft line dragged onto the course side is easy to spot
+  if(calib&&calib.f){const ym=.82,sx=xAt(calib.s,ym)*OW,fx=xAt(calib.f,ym)*OW,dir=Math.sign(fx-sx)||1,bad=linesBad();
+    const tag=(t,x,col)=>{cx.font='700 '+(12*dpr)+'px system-ui,sans-serif';const tw=cx.measureText(t).width,tx=Math.min(OW-tw-8*dpr,Math.max(8*dpr,x-tw/2)),ty=ym*OH;
+      cx.fillStyle='#0b1019cc';cx.fillRect(tx-5*dpr,ty-13*dpr,tw+10*dpr,19*dpr);cx.fillStyle=col;cx.fillText(t,tx,ty+1*dpr)};
+    tag(dir>0?'RUN-BACK →':'← RUN-BACK',(sx+fx)/2,bad?'#ff596b':'#91a0b5');
+    tag(dir>0?'← COURSE (boxes)':'COURSE (boxes) →',dir>0?sx/2:(sx+OW)/2,bad?'#ff596b':'#91a0b5');
+    cx.font=(14*dpr)+'px system-ui,sans-serif'}
   if(pick){cx.fillStyle=pick.which==='s'?'#ffcc70':'#fff';pick.pts.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()})}
   cx.lineWidth=3*dpr;
 }

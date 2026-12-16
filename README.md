@@ -25,7 +25,7 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 ## Using it at the gate
 
 1. **Set up the phone.** Stand side-on to the start line, hold or mount the phone still, and open the app. The camera starts by itself.
-2. **Check the lines.** The yellow line is the start line (the app tries to find it on its own). The white line is the 5 ft line inside the run-back area. Drag each line's ends to match the markings on the floor; perspective means they are often slightly slanted. Drag the middle circle to move a whole line. The app remembers both lines for next time.
+2. **Check the lines.** The yellow line is the start line (the app tries to find it on its own). The white line is the 5 ft line inside the run-back area. Drag each line's ends to match the markings on the floor; perspective means they are often slightly slanted. Drag the middle circle to move a whole line. The app remembers both lines for next time. The labels **RUN-BACK** and **COURSE (boxes)** show which side the app thinks is which. The 5 ft line's side is always taken as the run-back, and that's how the app tells the incoming dog from the outgoing one, so make sure the labels match the lane.
 3. **Photo sharpness.** On phones that allow it, pick a faster setting so fast dogs aren't blurred. Sharper photos need more light, so indoors they will look darker.
 4. **Start race.** Press it just before the first dog goes. Each changeover is spotted and measured automatically.
 5. **End race.** The race results appear: swipe left and right through one photo per pass.
