@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.10.3 (16 Dec 2026, 22:15)
+- Passes are simply numbered (Pass 1, 2, 3, 4, 5…) instead of "Dog 1 → 2" labels, because a faulted dog's re-run adds extra crossovers. There's no limit on how many crossovers a race can have: the app keeps capturing until End race.
+
 ## 0.10.2 (16 Dec 2026, 22:20)
 - Every dog crossing the start line on its way home into the run-back is a crossover moment, the first dog's included. Each gives a photo, plus the incoming dog's distance at that moment. The last dog has no incoming dog after it, so it has no crossover.
 - New: **very late passes** are no longer missed either. If the outgoing dog gets home while the incoming dog is still out of shot in the run-back, the app keeps the photo. When the incoming dog crosses within 2.5 seconds, the pass is recorded as Late, estimated from the incoming dog's speed and marked "incoming dog out of view".

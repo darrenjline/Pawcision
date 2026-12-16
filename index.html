@@ -117,7 +117,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.2</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.3</p>
 </main>
 
 
@@ -130,7 +130,7 @@ const store={get(k,d){try{const v=localStorage.getItem('xg.'+k);return v==null?d
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FT=3.28084, TIGHT=0.3, DEF_SPEED=8, DEF_MARK=1.524; // tight band is a guess; the run-back marker is 5 ft from the line
 // a dog's leg takes 4 s or more, a very early incoming dog crosses well under 2.5 s before the outgoing dog is home
-const EARLY_WIN=2.5,STEP=1/30, LEGS=['Dog 1 → 2','Dog 2 → 3','Dog 3 → 4'];
+const EARLY_WIN=2.5,STEP=1/30, PASS=n=>'Pass '+n; // races can have any number of crossovers (re-runs after faults), so passes are just numbered
 let units=store.get('units','m'), calib=store.get('lines',null), markD=DEF_MARK;
 const uLen=()=>units==='m'?' m':' ft';
 function fmtD(m){const v=units==='m'?m:m*FT;return Math.abs(v).toFixed(units==='m'?2:1)+uLen()}
@@ -370,8 +370,8 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
       // Either way the distance comes from the incoming dog's speed and the time between the two crossings, and the
       // photo is the moment the outgoing dog crossed. The last dog home has no incoming dog after it, so it has no crossover.
       const lo=res.lone||{},near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);
-      const record=async(late,gap,img,boxes,note)=>{const n=L.race.length+1,leg=LEGS[n-1]||'Re-run',e={leg,gap,late,note};show(e);
-        L.race.push({img:photo(img,boxes,null,e,n),e,n});say('Pass '+n+' ('+leg+'): '+judge(e).word+' about '+fmtS(late)+'. '+note[0].toUpperCase()+note.slice(1)+'.');
+      const record=async(late,gap,img,boxes,note)=>{const n=L.race.length+1,leg=PASS(n),e={leg,gap,late,note};show(e);
+        L.race.push({img:photo(img,boxes,null,e,n),e,n});say(leg+': '+judge(e).word+' about '+fmtS(late)+'. '+note[0].toUpperCase()+note.slice(1)+'.');
         if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'};
       const spd=v=>Math.min(12,Math.max(4,v||DEF_SPEED));
       if(lo.inc&&!lo.out){const h=L.pendingHome,gap=h?lo.inc.tc-h.t:-1;
@@ -385,12 +385,12 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
     for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
     res=solve(frs(),calib,W,H,dt);if(!res.ok||live!==L)return;
-    const n=L.race.length+1,leg=LEGS[n-1]||'Re-run',e=passEntry(res,leg);show(e);
+    const n=L.race.length+1,leg=PASS(n),e=passEntry(res,leg);show(e);
     // of the frames either side of the crossing, use the least blurred for the photo
     const c0=near(res.out.tc);let fi=c0,best=-1;
     for(let i=Math.max(0,c0-1);i<=Math.min(clip.length-1,c0+1);i++){const sh=sharp(clip[i].img);if(sh>best){best=sh;fi=i}}
     await run(fi);L.race.push({img:photo(clip[fi].img,det.get(fi),res,e,n),e,n});
-    say('Pass '+n+' ('+leg+'): '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
+    say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
     if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
   }catch(err){say((err&&err.message)||'Could not measure that pass.')}
 }
@@ -405,7 +405,7 @@ function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.crea
   (boxes||[]).forEach(b=>{const inc=res&&res.inc&&res.inc.t.pts.some(p=>Math.abs(p.b[0]-b[0])<2&&Math.abs(p.b[1]-b[1])<2);x.strokeStyle=inc?'#ffcc70':'#ff6a5e';x.strokeRect(b[0],b[1],b[2],b[3])});
   const bh=Math.round(H*.2);x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,H-bh,W,bh);
   x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px system-ui,sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
-  x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px system-ui,sans-serif';x.textAlign='right';x.fillText('Pass '+n+' · '+e.leg,W-12,H-bh/2);
+  x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px system-ui,sans-serif';x.textAlign='right';x.fillText(e.leg,W-12,H-bh/2);
   return c.toDataURL('image/jpeg',0.85)}
 function endRace(){const L=live;L.racing=false;L.buf=[];raceBtn.textContent='Start race';raceBtn.classList.add('go');
   if(L.busy){L.ending=true;$('liveState').textContent='Finishing the last measurement…';return}showGallery()}
