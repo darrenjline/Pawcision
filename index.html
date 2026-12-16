@@ -62,6 +62,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-wi
 .stage{position:relative;margin:12px auto 0;background:#000;border-radius:12px;overflow:hidden;max-width:100%}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stage canvas{touch-action:none}
+.stage+.row,#camTools{margin-top:10px}
+#zoom{border:0;padding:0;accent-color:var(--go)}
 .callout{background:var(--card);border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:600}
 .callout.go{background:var(--ball);color:var(--ball-ink)}
 .bar{height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-top:8px}
@@ -95,6 +97,10 @@ footer{color:var(--mute);font-size:13px}
       <button class="btn" id="recal">Find start line</button>
       <button class="btn" id="addMark">Add 5 ft line</button>
       <button class="btn" data-fs hidden>Full screen</button>
+    </div>
+    <div class="row" id="camTools" hidden>
+      <div id="zoomBox" hidden style="flex:1;min-width:180px"><label for="zoom">Zoom <span id="zoomVal"></span></label><input id="zoom" type="range" min="1" max="1" step="0.1" value="1"></div>
+      <button class="btn" id="camSwitch" hidden>Switch lens</button>
     </div>
     <div id="gallery" hidden>
       <h2 id="galTitle">Race results</h2>
@@ -249,10 +255,11 @@ async function getModel(){if(model)return model;
 // where the incoming dog's nose was at that moment, and keeps a photo of that frame with the distance drawn on it.
 const BW=480;
 const bc=document.createElement('canvas'),bx2=bc.getContext('2d',{willReadFrequently:true});
-async function startLive(){
+async function startLive(devId){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('This browser has no camera access. Try Chrome.');return}
   let st=null,err=null;
-  for(const c of [{facingMode:'environment',frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}},{facingMode:'environment'},true]){
+  const want=devId?{deviceId:{exact:devId}}:{facingMode:'environment'};
+  for(const c of [{...want,frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}},want,true]){
     try{st=await navigator.mediaDevices.getUserMedia({audio:false,video:c});break}catch(e){err=e;if(e&&e.name==='NotAllowedError')break}}
   if(!st){const n=err&&err.name;
     say(n==='NotAllowedError'?'Camera permission is blocked for this site. Tap the lock icon next to the address, allow Camera, then try again.'
@@ -260,17 +267,34 @@ async function startLive(){
       :n==='NotFoundError'?'No camera was found on this device.'
       :'The camera could not start ('+(n||'unknown error')+'). Try closing other camera apps and reloading.');return}
   try{
+    if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());
     live={st,buf:[],racing:false,busy:0,race:[],bg:null,n:0,base:{a:0,b:0}};
-    v.srcObject=st;await v.play();
+    v.srcObject=st;await v.play();camControls();
     $('startRow').hidden=true;$('liveBox').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;
     say(calib?'Check the yellow line sits on the start line and the white line on the 5 ft marker.':'Finding the start line…',true);
-    getModel().then(()=>{if(live&&!live.racing)say('Ready. Press Start race just before the first dog goes.',true)}).catch(e=>say(e.message));
+    getModel().then(()=>{if(live&&!live.racing&&!devId)say('Ready. Press Start race just before the first dog goes.',true)}).catch(e=>say(e.message));
     const tick=()=>{if(!live)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
     tick();
   }catch(e){say('Something went wrong starting the camera view ('+((e&&e.message)||e)+'). Please send me a screenshot.');stopLive()}}
+// zoom and lens: Chrome on Android lets a page set the camera's zoom, and lists each back lens as its own camera.
+// Lenses and zoom ranges differ between phones; whatever this phone offers is shown.
+let lenses=[],lensI=0;
+async function camControls(){const tr=live.st.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{},set=tr.getSettings?tr.getSettings():{};
+  $('camTools').hidden=false;
+  if(cap.zoom&&cap.zoom.max>cap.zoom.min){const z=$('zoom');z.min=cap.zoom.min;z.max=cap.zoom.max;z.step=cap.zoom.step||0.1;z.value=set.zoom||cap.zoom.min;$('zoomVal').textContent=(+z.value).toFixed(1)+'×';$('zoomBox').hidden=false}
+  else $('zoomBox').hidden=true;
+  try{const all=await navigator.mediaDevices.enumerateDevices();const vids=all.filter(d=>d.kind==='videoinput');
+    const back=vids.filter(d=>/back|rear|environment/i.test(d.label));lenses=back.length?back:vids;
+    lensI=Math.max(0,lenses.findIndex(d=>d.deviceId===set.deviceId));$('camSwitch').hidden=lenses.length<2;
+    $('camSwitch').textContent='Switch lens ('+(lensI+1)+' of '+lenses.length+')'}catch(e){$('camSwitch').hidden=true}}
+$('zoom').oninput=async()=>{if(!live)return;const z=+$('zoom').value;$('zoomVal').textContent=z.toFixed(1)+'×';
+  try{await live.st.getVideoTracks()[0].applyConstraints({advanced:[{zoom:z}]})}catch(e){}};
+$('zoom').onchange=()=>say('Zoom changed. Check the lines still sit on the start line and 5 ft mark.',true);
+$('camSwitch').onclick=async()=>{if(!live||live.racing||lenses.length<2)return;const next=lenses[(lensI+1)%lenses.length];
+  await startLive(next.deviceId);say('Switched lens. Check the lines still sit on the start line and 5 ft mark.',true)};
 function stopLive(){if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());live=null;v.srcObject=null;
-  $('startRow').hidden=false;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('startHint').hidden=false}
-$('liveBtn').onclick=startLive;
+  $('startRow').hidden=false;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('startHint').hidden=false}
+$('liveBtn').onclick=()=>startLive();
 // During a race: keep the last 1.5 s of frames in memory only (nothing is saved as video) and watch a strip
 // either side of the start line. When both strips have something in them at once, a changeover may be happening,
 // so the frames around that moment go to the dog detector.
@@ -297,7 +321,7 @@ const raceBtn=$('raceBtn');
 raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Add the 5 ft line first: tap Add 5 ft line, then tap each end of the 5 ft mark.',true);return}
   if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false});
-    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('resBox').hidden=true;say('');
+    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.'}
   else endRace()};
 async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
@@ -333,12 +357,12 @@ function endRace(){const L=live;L.racing=false;L.buf=[];raceBtn.textContent='Sta
 function showGallery(){const L=live;if(!L)return;L.ending=false;const r=L.race;
   $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No changeovers were measured this race';
   $('shots').innerHTML=r.map(p=>'<figure><img alt="Pass '+p.n+'" src="'+p.img+'"><figcaption>Pass '+p.n+' · '+esc(p.e.leg)+' · '+judge(p.e).word+' '+fmtS(judge(p.e).d)+'</figcaption></figure>').join('');
-  $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0}
+  $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0}
 const slide=d=>{const sh=$('shots');sh.scrollTo({left:sh.scrollLeft+d*sh.clientWidth,behavior:'smooth'})};
 $('gPrev').onclick=()=>slide(-1);$('gNext').onclick=()=>slide(1);
 $('shots').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')slide(-1);if(e.key==='ArrowRight')slide(1)});
 $('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
-  live.race=[];live.buf=[];$('gallery').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('resBox').hidden=true;fitStage();
+  live.race=[];live.buf=[];$('gallery').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('camTools').hidden=false;$('resBox').hidden=true;fitStage();
   $('liveState').textContent='Press Start race just before the first dog goes.';say('')};
 
 function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=devicePixelRatio||1;
