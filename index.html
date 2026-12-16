@@ -27,8 +27,7 @@ header.top h1{font-size:28px}
 @media(orientation:landscape) and (max-height:600px){header.top{display:none}.main{padding-top:6px}.cam{margin-top:0}}
 
 .btn.hold{flex:2;min-height:96px;font:700 24px/1.1 "Barlow Condensed",sans-serif;background:var(--red);border-color:var(--red);color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.btn.hold.on{background:#8f1d16;border-color:#8f1d16}
-#endRace{flex:1;min-height:96px}
+.btn.hold.go{background:var(--go);border-color:var(--go)}
 .shots{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin-top:8px}
 .shots figure{flex:0 0 100%;scroll-snap-align:center;margin:0;min-width:0}
 .shots img{width:100%;display:block;border-radius:12px;background:#000}
@@ -131,10 +130,9 @@ footer{color:var(--mute);font-size:13px}
     <div class="stage" id="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
     <div id="liveBox" hidden>
       <div class="row cam">
-        <button class="btn hold" id="hold">Hold while the dogs pass</button>
-        <button class="btn" id="endRace">End race</button>
+        <button class="btn hold go" id="raceBtn">Start race</button>
       </div>
-      <p class="hint" id="liveState">Press and hold as the incoming dog comes in. Let go once the outgoing dog is over the line.</p>
+      <p class="hint" id="liveState">Press Start race just before the first dog goes. Each changeover is measured automatically.</p>
     </div>
     <div class="row" id="lineTools" hidden>
       <button class="btn" id="recal">Find start line</button>
@@ -462,57 +460,71 @@ function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=d
 const ro=new ResizeObserver(draw);ro.observe($('stage'));
 
 // ---------- live camera
-// While the hold button is down, every camera frame is kept (up to 4 s). On release the dog detector runs over
-// those frames, finds the moment the outgoing dog's nose crosses the start line, works out where the incoming
-// dog's nose was at that moment, and saves a photo of that frame with the distance drawn on it.
-const BW=480,HOLD_MAX=4,PRE=0.6;
+// For each changeover the dog detector finds the moment the outgoing dog's nose crosses the start line, works out
+// where the incoming dog's nose was at that moment, and keeps a photo of that frame with the distance drawn on it.
+const BW=480;
 const bc=document.createElement('canvas'),bx2=bc.getContext('2d',{willReadFrequently:true});
 async function startLive(){
   try{const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}}});
-    live={st,buf:[],holding:false,busy:0,race:[]};
+    live={st,buf:[],racing:false,busy:0,race:[],bg:null,n:0,base:{a:0,b:0}};
     if(url){URL.revokeObjectURL(url);url=null}v.removeAttribute('src');v.srcObject=st;await v.play();
     passes=[];$('passes').innerHTML='';frames=[];found=null;$('ctl').hidden=true;
     $('startRow').hidden=true;$('liveBox').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;
     say(calib?'Check the yellow line sits on the start line and the white line on the 5 ft marker.':'Finding the start line…',true);
-    getModel().then(()=>say('Ready. Hold the red button as each changeover happens.',true)).catch(e=>say(e.message));
+    getModel().then(()=>say('Ready. Press Start race just before the first dog goes.',true)).catch(e=>say(e.message));
     const tick=()=>{if(!live)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
     tick();
   }catch(e){say(!navigator.mediaDevices?'This browser has no camera access.':'The camera could not start. Check the camera permission for this site and try again.');stopLive()}}
 function stopLive(){if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());live=null;v.srcObject=null;
   $('startRow').hidden=false;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('startHint').hidden=false}
 $('liveBtn').onclick=startLive;$('stopCam').onclick=stopLive;
+// During a race: keep the last 1.5 s of frames in memory only (nothing is saved as video) and watch a strip
+// either side of the start line. When both strips have something in them at once, a changeover may be happening,
+// so the frames around that moment go to the dog detector.
 function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   if(!calib){autoLines();return}
-  const t=performance.now()/1000,bh=Math.round(BW*H/W);
-  if(bc.width!==BW||bc.height!==bh){bc.width=BW;bc.height=bh;live.buf=[]}
-  bx2.drawImage(v,0,0,BW,bh);live.buf.push({t,img:bx2.getImageData(0,0,BW,bh)});
-  const keep=live.holding?HOLD_MAX:PRE;while(live.buf.length&&live.buf[0].t<t-keep)live.buf.shift()}
-const hold=$('hold');
-const holdOn=ev=>{ev.preventDefault();if(!live||live.holding)return;try{hold.setPointerCapture(ev.pointerId)}catch(e){}live.holding=true;hold.classList.add('on');hold.textContent='Recording… let go after the pass'};
-const holdOff=()=>{if(!live||!live.holding)return;live.holding=false;hold.classList.remove('on');hold.textContent='Hold while the dogs pass';
-  const clip=live.buf;live.buf=[];analyseHold(clip)};
-hold.addEventListener('pointerdown',holdOn);hold.addEventListener('pointerup',holdOff);hold.addEventListener('pointercancel',holdOff);
-hold.addEventListener('contextmenu',e=>e.preventDefault());
-async function analyseHold(clip){const L=live;if(!L)return;const n=L.race.length+1,leg=LEGS[n-1]||'Re-run';
-  if(clip.length<5){say('That was too short. Hold the button for the whole changeover.');return}
-  L.busy++;$('liveState').textContent='Measuring pass '+n+'…';
+  const L=live,t=performance.now()/1000,bh=Math.round(BW*H/W);
+  if(bc.width!==BW||bc.height!==bh){bc.width=BW;bc.height=bh;L.buf=[];L.bg=null}
+  if(!L.racing)return;
+  bx2.drawImage(v,0,0,BW,bh);
+  const img=bx2.getImageData(0,0,BW,bh);L.buf.push({t,img});while(L.buf.length&&L.buf[0].t<t-1.5)L.buf.shift();
+  const sw=SW,sh=Math.round(sw*bh/BW);if(mc.width!==sw||mc.height!==sh){mc.width=sw;mc.height=sh;L.bg=null}
+  mx2.drawImage(bc,0,0,sw,sh);const d=mx2.getImageData(0,0,sw,sh).data,cur=new Float32Array(sw*sh);
+  for(let i=0;i<sw*sh;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
+  if(!L.bg){L.bg=cur;L.n=0;return}L.n++;
+  const g=geom(calib,sw),w=Math.max(4,Math.min(sw*.2,g.pxPerM?1.5*g.pxPerM:sw*.12)),x0=g.lx(),cs=g.course,bg=L.bg;
+  const occ=(a,b)=>{let on=0,n=0;for(let y=0;y<sh;y++)for(let x=Math.max(0,Math.round(a));x<=Math.min(sw-1,Math.round(b));x++){const i=y*sw+x;if(Math.abs(cur[i]-bg[i])>25)on++;n++}return n?on/n:0};
+  const ma=cs>0?occ(x0+1,x0+w):occ(x0-w,x0-1), mb=cs>0?occ(x0-w,x0-1):occ(x0+1,x0+w);
+  const lvl=L.n<20?0:Math.min(ma/Math.max(.04,L.base.a*3),mb/Math.max(.04,L.base.b*3));
+  const rate=lvl<0.5?.03:.002;for(let i=0;i<cur.length;i++)bg[i]+=(cur[i]-bg[i])*rate;
+  if(lvl<0.5){L.base.a=L.base.a*.98+ma*.02;L.base.b=L.base.b*.98+mb*.02}
+  if(lvl>=1&&t>L.cool&&!L.trig)L.trig=t;
+  if(L.trig&&t>L.trig+0.5){const at=L.trig;L.trig=null;L.cool=at+1.2;analyseClip(L.buf.filter(f=>f.t>=at-0.8))}}
+const SW=160,mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willReadFrequently:true});
+const raceBtn=$('raceBtn');
+raceBtn.onclick=()=>{if(!live)return;
+  if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false});
+    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('resBox').hidden=true;say('');
+    $('liveState').textContent='Race on. Watching the line for changeovers.'}
+  else endRace()};
+async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
+  L.busy++;
   try{const m=await getModel(),W=clip[0].img.width,H=clip[0].img.height;
     const dt=(clip[clip.length-1].t-clip[0].t)/(clip.length-1),k=Math.max(1,Math.round(0.05/dt));
     const det=new Map(),run=async i=>{if(det.has(i))return;const d=await m.detect(clip[i].img,10,0.25);det.set(i,d.filter(x=>x.class==='dog').map(x=>x.bbox))};
     const frs=()=>[...det.keys()].sort((a,b)=>a-b).map(i=>({t:clip[i].t,i,boxes:det.get(i)}));
     for(let i=0;i<clip.length;i+=k)await run(i);                                   // quick look, about 20 frames a second
     let res=solve(frs(),calib,W,H,k*dt);
-    if(res.ok){const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
-      for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
-      res=solve(frs(),calib,W,H,dt)}
-    if(!res.ok){say('Pass '+n+': '+res.why+' Make sure both dogs are in view and side-on.');return}
-    const order=store.get('order',{}),e=passEntry(res,leg,order[leg]||'');e.gap=res.gapV;save(e);
-    const fi=clip.reduce((b,f,i)=>Math.abs(f.t-res.out.tc)<Math.abs(clip[b].t-res.out.tc)?i:b,0);
-    await run(fi);const img=photo(clip[fi].img,det.get(fi),res,e,n);
-    if(live===L)L.race.push({img,e,n});
+    if(!res.ok)return;                                                              // a single dog (start, finish) or no dogs: ignore
+    const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
+    for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
+    res=solve(frs(),calib,W,H,dt);if(!res.ok||live!==L)return;
+    const n=L.race.length+1,leg=LEGS[n-1]||'Re-run',order=store.get('order',{}),e=passEntry(res,leg,order[leg]||'');e.gap=res.gapV;save(e);
+    const fi=near(res.out.tc);await run(fi);L.race.push({img:photo(clip[fi].img,det.get(fi),res,e,n),e,n});
     say('Pass '+n+' ('+leg+'): '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
+    if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
   }catch(err){say((err&&err.message)||'Could not measure that pass.')}
-  finally{L.busy--;if(live===L)$('liveState').textContent=L.race.length+(L.race.length===1?' pass':' passes')+' recorded. Hold again for the next changeover.'}}
+  finally{L.busy--;if(L.ending&&!L.busy)showGallery()}}
 // the frame where the outgoing nose crosses, with the lines, both dogs and the distance drawn on
 function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W;c.height=H;x.putImageData(img,0,0);
   const j=judge(e),col=j.cls==='early'?'#e5372c':j.cls==='tight'?'#1f9d55':'#e2f04a';
@@ -523,17 +535,18 @@ function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.crea
   x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px "Barlow Condensed",sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
   x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px Barlow,sans-serif';x.textAlign='right';x.fillText('Pass '+n+' · '+e.leg,W-12,H-bh/2);
   return c.toDataURL('image/jpeg',0.85)}
-$('endRace').onclick=()=>{if(!live)return;const r=live.race;
-  if(live.busy){say('Still measuring the last pass. Try again in a moment.');return}
-  $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No passes recorded this race';
+function endRace(){const L=live;L.racing=false;L.buf=[];raceBtn.textContent='Start race';raceBtn.classList.add('go');
+  if(L.busy){L.ending=true;$('liveState').textContent='Finishing the last measurement…';return}showGallery()}
+function showGallery(){const L=live;if(!L)return;L.ending=false;const r=L.race;
+  $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No changeovers were measured this race';
   $('shots').innerHTML=r.map(p=>'<figure><img alt="Pass '+p.n+'" src="'+p.img+'"><figcaption>Pass '+p.n+' · '+esc(p.e.leg)+' · '+judge(p.e).word+' '+fmtS(judge(p.e).d)+'</figcaption></figure>').join('');
-  $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0};
+  $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0}
 const slide=d=>{const sh=$('shots');sh.scrollTo({left:sh.scrollLeft+d*sh.clientWidth,behavior:'smooth'})};
 $('gPrev').onclick=()=>slide(-1);$('gNext').onclick=()=>slide(1);
 $('shots').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')slide(-1);if(e.key==='ArrowRight')slide(1)});
 $('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
   live.race=[];live.buf=[];$('gallery').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('resBox').hidden=true;fitStage();
-  $('liveState').textContent='New race. Hold the red button as each changeover happens.';say('')};
+  $('liveState').textContent='Press Start race just before the first dog goes.';say('')};
 
 // manual marking
 function markText(){$('mOutT').textContent=mOut==null?'not marked':mOut.toFixed(3)+' s';$('mInT').textContent=mIn==null?'not marked':mIn.toFixed(3)+' s';
