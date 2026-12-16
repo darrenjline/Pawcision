@@ -140,7 +140,6 @@ footer{color:var(--mute);font-size:13px}
       <button class="btn" id="recal">Find start line</button>
       <button class="btn" id="drawS">Draw start line</button>
       <button class="btn" id="addMark">Add 5 ft line</button>
-      <button class="btn" id="stopCam">Stop camera</button>
       <button class="btn" data-fs hidden>Full screen</button>
     </div>
     <div id="gallery" hidden>
@@ -509,7 +508,7 @@ async function startLive(){
   }catch(e){say('Something went wrong starting the camera view ('+((e&&e.message)||e)+'). Please send me a screenshot.');stopLive()}}
 function stopLive(){if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());live=null;v.srcObject=null;
   $('startRow').hidden=false;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('startHint').hidden=false}
-$('liveBtn').onclick=startLive;$('stopCam').onclick=stopLive;
+$('liveBtn').onclick=startLive;
 // During a race: keep the last 1.5 s of frames in memory only (nothing is saved as video) and watch a strip
 // either side of the start line. When both strips have something in them at once, a changeover may be happening,
 // so the frames around that moment go to the dog detector.
