@@ -471,7 +471,7 @@ async function startLive(){
     passes=[];$('passes').innerHTML='';frames=[];found=null;$('ctl').hidden=true;
     $('startRow').hidden=true;$('liveBox').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;
     say(calib?'Check the yellow line sits on the start line and the white line on the 5 ft marker.':'Finding the start line…',true);
-    getModel().then(()=>say('Ready. Press Start race just before the first dog goes.',true)).catch(e=>say(e.message));
+    getModel().then(()=>{if(live&&!live.racing)say('Ready. Press Start race just before the first dog goes.',true)}).catch(e=>say(e.message));
     const tick=()=>{if(!live)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
     tick();
   }catch(e){say(!navigator.mediaDevices?'This browser has no camera access.':'The camera could not start. Check the camera permission for this site and try again.');stopLive()}}
