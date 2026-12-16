@@ -138,7 +138,6 @@ footer{color:var(--mute);font-size:13px}
     </div>
     <div class="row" id="lineTools" hidden>
       <button class="btn" id="recal">Find start line</button>
-      <button class="btn" id="drawS">Draw start line</button>
       <button class="btn" id="addMark">Add 5 ft line</button>
       <button class="btn" data-fs hidden>Full screen</button>
     </div>
@@ -313,11 +312,10 @@ function ridges(){const w=320,h=Math.max(1,Math.round(w*v.videoHeight/v.videoWid
   return out.slice(0,2).map(p=>(p.x+0.5)/w)}
 function autoLines(){let found2=[];try{found2=ridges()}catch(e){}const x=found2.length?found2[0]:0.5;
   calib={s:[{x,y:.15},{x,y:.85}],f:calib&&calib.f||null,course:calib&&calib.course||-1};saveLines();
-  say(found2.length?'Start line found and drawn in yellow. Drag its ends to tilt it, or its middle to move it.':'Couldn\'t spot the start line, so it\'s in the middle. Drag it onto the line, or press Draw start line.',true)}
+  say(found2.length?'Start line found and drawn in yellow. Drag its ends to tilt it, or its middle to move it.':'Couldn\'t spot the start line, so it\'s in the middle. Drag it onto the line.',true)}
 let pick=null;
 function startPick(which){pick={which,pts:[]};say(which==='s'?'Tap the far end of the start line, then the near end.':'Tap one end of the 5 ft line, then the other end.',true);draw()}
 $('recal').onclick=autoLines;
-$('drawS').onclick=()=>{if(!calib)autoLines();startPick('s')};
 $('addMark').onclick=()=>{if(!calib)return;if(calib.f){calib.f=null;saveLines();return}startPick('f')};
 $('side').onchange=()=>{if(calib){calib.course=+$('side').value;saveLines()}};
 const evPt=ev=>{const r=ov.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height))}};
