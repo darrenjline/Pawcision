@@ -117,7 +117,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.1</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.2</p>
 </main>
 
 
@@ -242,7 +242,7 @@ function solve(frames,c,W,H,step=STEP){
   if(!inc||!out){const lone={};
     if(inc){const fI=fit(inc.pts.slice(-8)),y=inc.t.pts[inc.t.pts.length-1].cy,pp=g.ppmAt(y);lone.inc={tc:inc.tc,mps:pp?Math.abs(fI.k)/pp:null}}
     if(out){const yp=out.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],y=yp.cy,pp=g.ppmAt(y),edge=g.course>0?W:0;
-      lone.out={tc:out.tc,edgeM:pp?Math.abs(edge-g.lx(y))/pp:null}}
+      lone.out={tc:out.tc,edgeM:pp?Math.abs(edge-g.lx(y))/pp:null,edgeRB:pp?Math.abs((W-edge)-g.lx(y))/pp:null}}
     return {ok:false,tracks,g,inc,out,lone,why:!inc&&!out?'Could not follow either dog to the line.':!inc?'Could not follow the incoming dog to the line.':'Could not follow the outgoing dog to the line.'}}
   // where the incoming nose was when the outgoing (returning) nose crossed the line.
   // s>0 means the incoming dog was already over the line: early, so it is shown as minus.
@@ -352,7 +352,7 @@ const raceBtn=$('raceBtn');
 raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
-  if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,chain:null});
+  if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
     raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.'}
   else endRace()};
@@ -364,23 +364,24 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     for(let i=0;i<clip.length;i+=k)await run(i);                                   // quick look, about 20 frames a second
     let res=solve(frs(),calib,W,H,k*dt);
     if(!res.ok){
-      // One dog alone at the line. Every incoming dog that crosses alone is remembered (time and speed).
-      // When an outgoing dog then comes home alone soon after (within EARLY_WIN seconds), the incoming dog was so early
-      // it is already out of shot: that pass is recorded as early, from the incoming dog's speed and the time between.
-      // An incoming crossing with no outgoing dog soon after (such as the first dog's start) just expires, and an
-      // outgoing dog with no incoming crossing before it (the last dog home) has no crossover to record.
-      const lo=res.lone||{};
-      if(lo.inc&&!lo.out){L.pendingGo={t:lo.inc.tc,mps:lo.inc.mps};return}
-      if(lo.out&&!lo.inc&&L.pendingGo&&lo.out.tc-L.pendingGo.t>0&&lo.out.tc-L.pendingGo.t<EARLY_WIN){
-        const go=L.pendingGo;L.pendingGo=null;const sp=Math.min(12,Math.max(4,go.mps||DEF_SPEED)),gap=lo.out.tc-go.t;
-        const est=Math.max(sp*gap,lo.out.edgeM||0);
-        const n=L.race.length+1,leg=LEGS[n-1]||'Re-run',e={leg,gap:-gap,late:-est,note:'incoming dog out of view, estimated from its speed'};show(e);
-        const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0),fi=near(lo.out.tc);await run(fi);
-        L.race.push({img:photo(clip[fi].img,det.get(fi),null,e,n),e,n});
-        say('Pass '+n+' ('+leg+'): very early, about '+fmtS(-est)+'. The incoming dog was already out of view.');
-        if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'}
+      // One dog alone at the line: the other dog of the crossover is out of shot.
+      // Incoming dog alone, then the outgoing dog home within EARLY_WIN s: a very early pass.
+      // Outgoing dog home alone, then the incoming dog crosses within EARLY_WIN s: a very late pass.
+      // Either way the distance comes from the incoming dog's speed and the time between the two crossings, and the
+      // photo is the moment the outgoing dog crossed. The last dog home has no incoming dog after it, so it has no crossover.
+      const lo=res.lone||{},near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);
+      const record=async(late,gap,img,boxes,note)=>{const n=L.race.length+1,leg=LEGS[n-1]||'Re-run',e={leg,gap,late,note};show(e);
+        L.race.push({img:photo(img,boxes,null,e,n),e,n});say('Pass '+n+' ('+leg+'): '+judge(e).word+' about '+fmtS(late)+'. '+note[0].toUpperCase()+note.slice(1)+'.');
+        if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'};
+      const spd=v=>Math.min(12,Math.max(4,v||DEF_SPEED));
+      if(lo.inc&&!lo.out){const h=L.pendingHome,gap=h?lo.inc.tc-h.t:-1;
+        if(h&&gap>0&&gap<EARLY_WIN){L.pendingHome=null;await record(Math.max(spd(lo.inc.mps)*gap,h.edgeRB||0),gap,h.img,h.boxes,'incoming dog out of view, estimated from its speed');return}
+        L.pendingGo={t:lo.inc.tc,mps:lo.inc.mps};return}
+      if(lo.out&&!lo.inc){const go=L.pendingGo,gap=go?lo.out.tc-go.t:-1,fi=near(lo.out.tc);await run(fi);
+        if(go&&gap>0&&gap<EARLY_WIN){L.pendingGo=null;await record(-Math.max(spd(go.mps)*gap,lo.out.edgeM||0),-gap,clip[fi].img,det.get(fi),'incoming dog out of view, estimated from its speed');return}
+        L.pendingHome={t:lo.out.tc,edgeRB:lo.out.edgeRB,img:clip[fi].img,boxes:det.get(fi)}}
       return}
-    L.pendingGo=null;
+    L.pendingGo=null;L.pendingHome=null;
     const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
     for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
     res=solve(frs(),calib,W,H,dt);if(!res.ok||live!==L)return;

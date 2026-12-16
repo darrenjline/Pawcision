@@ -2,6 +2,10 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.10.2 (16 Dec 2026, 22:20)
+- Every dog crossing the start line on its way home into the run-back is a crossover moment, the first dog's included. Each gives a photo, plus the incoming dog's distance at that moment. The last dog has no incoming dog after it, so it has no crossover.
+- New: **very late passes** are no longer missed either. If the outgoing dog gets home while the incoming dog is still out of shot in the run-back, the app keeps the photo. When the incoming dog crosses within 2.5 seconds, the pass is recorded as Late, estimated from the incoming dog's speed and marked "incoming dog out of view".
+
 ## 0.10.1 (16 Dec 2026, 22:10)
 - The first dog's start is no longer skipped. The app keeps capturing every crossover, with a photo and distance, until End race is pressed.
 - How a very early pass is spotted: an incoming dog crossing alone is remembered for 2.5 seconds. If an outgoing dog comes home in that time, it's recorded as a very early pass. A dog's leg takes much longer than that, so the first dog's start never pairs up with its own return.

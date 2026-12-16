@@ -36,7 +36,7 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 
 ## Good to know
 
-- **Very early passes:** if the incoming dog is already out of shot when the outgoing dog gets home, the pass is still recorded as Early. The distance is estimated from the incoming dog's speed and is marked "incoming dog out of view".
+- **Very early or very late passes:** if the incoming dog is out of shot when the outgoing dog gets home (far over the line, or still deep in the run-back), the pass is still recorded. The distance is estimated from the incoming dog's speed and the time between the two crossings, and is marked "incoming dog out of view".
 - Every crossover is captured until End race is pressed. The final outgoing dog has no next dog, so it has no crossover.
 - **No video is kept.** Only the last 1.5 seconds of frames are held in memory while racing, plus one photo per pass.
 - **Everything runs on the phone.** The dog detector (COCO-SSD on TensorFlow.js) is stored with the app, and no pictures are uploaded anywhere.
