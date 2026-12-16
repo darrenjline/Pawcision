@@ -1,10 +1,49 @@
 # Pawcision
 
-A phone web app for flyball team members at the start line. It watches the start line through the phone camera, spots each changeover, finds both dogs with an on-device detector (COCO-SSD, TensorFlow.js) and shows how early or late the pass was, in metres or feet.
+**Crossover monitor for flyball, by Sirius Racing Technologies.**
 
-- Live camera mode: start the camera, check the start line and 5 ft line, and results appear as each changeover happens.
-- Recorded clips: open a slow-motion video of a whole race and it finds every changeover.
-- Backups: mark frames by hand, or tap timing.
-- Works offline after the first visit. Passes are saved on the phone only.
+Pawcision is a phone web app for the team member standing at the start line. It watches the line through the phone camera and spots each changeover by itself. For every pass it measures where the incoming dog's nose is at the moment the outgoing dog's nose crosses the start line, then keeps a photo of that moment with the distance written on it.
 
-Hosted with GitHub Pages: open the site on a phone and choose "Add to Home Screen".
+- **Minus (red):** early. The outgoing dog crossed before the incoming dog reached the line.
+- **Small plus (green):** a tight pass, within 0.3 m late.
+- **Bigger plus (amber):** late.
+
+Distances are shown in metres or feet (m / ft switch at the top).
+
+Open it at **https://darrenjline.github.io/Pawcision/**
+
+## Installing on a phone
+
+1. Open the link above in Chrome (Android) or Safari (iPhone).
+2. Android: tap ⋮ then **Install app** / **Add to home screen**. iPhone: tap Share then **Add to Home Screen**.
+3. Open Pawcision from the home screen. It runs full screen, and works with no signal once it has been opened once.
+
+If an update doesn't show, reload the page twice. If the home-screen icon or colours look old, remove the app from the home screen and add it again.
+
+## Using it at the gate
+
+1. **Set up the phone.** Stand side-on to the start line, hold or mount the phone still, and open the app. The camera starts by itself.
+2. **Check the lines.** The yellow line is the start line (the app tries to find it on its own). The white line is the 5 ft line inside the run-back area. Drag each line's ends to match the markings on the floor; perspective means they are often slightly slanted. Drag the middle circle to move a whole line. The app remembers both lines for next time.
+3. **Photo sharpness.** On phones that allow it, pick a faster setting so fast dogs aren't blurred. Sharper photos need more light, so indoors they will look darker.
+4. **Start race.** Press it just before the first dog goes. Each changeover is spotted and measured automatically.
+5. **End race.** The race results appear: swipe left and right through one photo per pass.
+6. **Save images** saves all the race photos (with distances) to the phone. On Android they go to Downloads, which shows in the Gallery app as a "Downloads" album.
+7. **New race** goes back to the camera, ready for the next heat.
+
+## Good to know
+
+- **No video is kept.** Only the last 1.5 seconds of frames are held in memory while racing, plus one photo per pass.
+- **Everything runs on the phone.** The dog detector (COCO-SSD on TensorFlow.js) is stored with the app, and no pictures are uploaded anywhere.
+- **The 5 ft line sets the scale.** The gap between the start line and the 5 ft line is what turns pixels into metres, so place it carefully.
+- **Zoom:** the camera always opens at its widest. A "Zoom out" slider only appears on phones that let a web page go wider than 1×. Some phones, such as the Galaxy Fold, keep their ultra-wide lens for their own camera app, so a web app can't use it.
+- **Switch lens** appears only when the phone offers more than one back camera to the browser.
+- Not yet tuned on real flyball footage, so treat the numbers as a guide until it has been checked against a few real races.
+
+## Files
+
+- `index.html`: the whole app (layout, camera, line tools, changeover detection, measuring, gallery).
+- `sw.js`: keeps the app on the phone for offline use. The cache name is bumped with each release.
+- `pawcision.webmanifest`, `pawcision-star-*.png`: install settings and app icon.
+- `sirius-logo*.png`: Sirius Racing Technologies logo.
+- `lib/`: TensorFlow.js and COCO-SSD.
+- `model/`: the detector's weights, stored as text files.
