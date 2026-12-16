@@ -6,82 +6,67 @@
 <title>Pawcision</title>
 <meta name="claude:search" content="Pawcision, a phone tool for flyball team members at the start line to measure how close the incoming and outgoing dogs pass. Point the phone camera side-on at the start line, mark the start line and the 5 ft line, press Start race, and the app spots each changeover, measures where the incoming dog is when the outgoing dog crosses (minus for early, plus for late) and keeps a photo of each pass to swipe through at the end. Like a pocket version of flyball timing lights.">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#e2f04a">
+<meta name="theme-color" content="#0b1019">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#121417);--ink:light-dark(#14161a,#f2f3f0);--mute:light-dark(#5b6068,#a3a8ae);
---ball:#e2f04a;--ball-ink:#1d2108;--red:#e5372c;--go:#1f9d55;--line:light-dark(#e3e5e8,#2a2e34);--card:light-dark(#f4f5f2,#1b1e22)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* colours and type follow the EJS Race Monitor (Sirius Racing Technologies) */
+:root{color-scheme:dark;--bg:#0b1019;--panel:#141c29;--edge:#2b3646;--text:#eef3fa;--muted:#91a0b5;--green:#3be5a2;--red:#ff596b;--blue:#58a8ff;--amber:#ffcc70;--btn:#243248;--btnedge:#39495d}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 .band{padding:16px max(16px,4vw)}
-.wrap{max-width:760px;margin:0 auto}
-header.top{background:var(--ball);color:var(--ball-ink);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,4vw)}
-header.top h1{font-size:28px;line-height:1}
-.brand{margin-right:auto;display:grid;gap:4px}
-.by{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
-header.top{flex-wrap:wrap}
-.fsb{white-space:nowrap}
-.by img{height:22px;width:auto;display:block}
-.fsb{min-height:40px;border-color:var(--ball-ink);color:var(--ball-ink)}
+.wrap{max-width:1320px;margin:0 auto}
+header.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px max(16px,4vw) 0;max-width:1320px;margin:0 auto}
+.brand{margin-right:auto;display:grid;gap:3px}
+.eyebrow{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.19em;font-weight:800;color:#8fa2bc;white-space:nowrap}
+.eyebrow img{height:20px;width:auto;display:block}
+h1{font-size:26px;line-height:1.1;margin:0;letter-spacing:-.04em}
+h1 span{color:#8ca1bd;font-weight:450}
+h2{font-size:16px;margin:0}
 .main{padding-top:12px}
-@media(orientation:landscape) and (max-height:600px){header.top{display:none}.main{padding-top:6px}.cam{margin-top:0}}
-
-.btn.hold{flex:2;min-height:96px;font:700 24px/1.1 "Barlow Condensed",sans-serif;background:var(--red);border-color:var(--red);color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.btn.hold.go{background:var(--go);border-color:var(--go)}
-.shots{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin-top:8px}
-.shots figure{flex:0 0 100%;scroll-snap-align:center;margin:0;min-width:0}
-.shots img{width:100%;display:block;border-radius:12px;background:#000}
-.shots figcaption{margin-top:6px;font-weight:600}
-.result{background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;margin-top:12px;display:grid;gap:4px}
-.result .num{font-size:clamp(44px,12vw,72px)}
-header .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
-h1{font-size:clamp(32px,8vw,44px);line-height:1.05;margin:0}
-.seg{display:inline-flex;border:2px solid currentColor;border-radius:999px;overflow:hidden}
-.seg button{border:0;background:transparent;color:inherit;font:600 16px Barlow,sans-serif;min-height:40px;padding:0 16px;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--ball-ink);color:var(--ball)}
-label{display:block;font-size:13px;font-weight:600}
-input,select{width:100%;font:16px Barlow,sans-serif;min-height:44px;padding:6px 10px;border:2px solid var(--ball-ink);border-radius:10px;background:#fff;color:#14161a}
-.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
-svg{display:block;width:100%;height:auto}
-.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.num{font-size:clamp(52px,15vw,84px);line-height:1;font-weight:700}
-.verdict{font:700 clamp(24px,6vw,34px)/1.1 "Barlow Condensed",sans-serif}
-.early{color:var(--red)}.late{color:#9aa61c}.tight{color:var(--go)}
-.result .late{color:var(--ball)}.result .tight{color:#5fe39a}
-.advice{font-size:17px;margin:0}
-.sub{font-size:14px;opacity:.75;margin:0}
+@media(orientation:landscape) and (max-height:600px){header.top{display:none}.main{padding-top:6px}}
+.seg{display:inline-flex;border:1px solid var(--btnedge);border-radius:10px;overflow:hidden;background:#141e2b}
+.seg button{border:0;background:transparent;color:var(--muted);font:700 14px system-ui,sans-serif;min-height:40px;padding:0 16px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--btn);color:var(--text)}
+label{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+input,select{width:100%;font:16px system-ui,sans-serif;min-height:44px;padding:6px 10px;border:1px solid var(--btnedge);border-radius:8px;background:var(--btn);color:var(--text)}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
 [hidden]{display:none!important}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.btn{border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:12px;min-height:44px;padding:0 14px;font:600 16px Barlow,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-direction:column}
-.btn.solid{background:var(--ink);color:var(--bg)}
-.btn.ball{background:var(--ball);color:var(--ball-ink);border-color:var(--ball)}
-.btn.wide{flex:1;min-height:56px;font-size:18px}
+.btn{border:1px solid var(--btnedge);background:var(--btn);color:#e6edf6;border-radius:8px;min-height:44px;padding:0 14px;font:600 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.btn.ball{background:var(--green);border-color:var(--green);color:#06231a;font-weight:800}
+.btn.wide{flex:1;min-height:56px;font-size:17px}
+.btn.hold{flex:2;min-height:96px;font-size:24px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--red);border-color:var(--red);color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+.btn.hold.go{background:var(--green);border-color:var(--green);color:#06231a}
 .btn:disabled{opacity:.4}
-button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid var(--go);outline-offset:2px}
-.stage{position:relative;margin:12px auto 0;background:#000;border-radius:12px;overflow:hidden;max-width:100%}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.stage{position:relative;margin:12px auto 0;background:#000;border:1px solid var(--edge);border-radius:16px;overflow:hidden;max-width:100%}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stage canvas{touch-action:none}
-.stage+.row,#camTools{margin-top:10px}
-#zoom{border:0;padding:0;accent-color:var(--go)}
-.callout{background:var(--card);border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:600}
-.callout.go{background:var(--ball);color:var(--ball-ink)}
-.bar{height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-top:8px}
-.bar i{display:block;height:100%;width:0;background:var(--go)}
+#camTools{margin-top:10px}
+#zoom{border:0;padding:0;background:none;accent-color:var(--green)}
+.callout{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:11px 15px;margin-top:12px;font-size:14px;font-weight:600}
+.callout.go{border-color:#2d6b56;background:#122a24;color:#8de6be}
+.result{background:var(--panel);border:1px solid var(--edge);border-top:4px solid var(--blue);border-radius:16px;padding:18px 22px;margin-top:12px;display:grid;gap:4px}
+.result.r-early{border-top-color:var(--red)}.result.r-tight{border-top-color:var(--green)}.result.r-late{border-top-color:var(--amber)}
+.big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.num{font-size:clamp(48px,9vw,88px);line-height:1.1;font-weight:750;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+.verdict{font-size:clamp(18px,4vw,24px);font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.early{color:var(--red)}.late{color:var(--amber)}.tight{color:var(--green)}
+.advice{font-size:15px;margin:0}
+.sub{font-size:12px;color:var(--muted);margin:0}
+.shots{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin-top:12px}
+.shots figure{flex:0 0 100%;scroll-snap-align:center;margin:0;min-width:0;background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:10px}
+.shots img{width:100%;display:block;border-radius:10px;background:#000}
+.shots figcaption{margin-top:8px;font-weight:700}
+#galTitle{font-size:13px;letter-spacing:.12em;color:#aebcd0;text-transform:uppercase}
 @media (orientation:portrait),(min-height:601px){#lineTools [data-fs]{display:none!important}}
-.scroll{overflow-x:auto}
-footer{color:var(--mute);font-size:13px}
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><h1>Pawcision</h1><div class="by"><span>by</span><img src="sirius-logo.png" alt="Sirius" width="66" height="22"><span>Racing Technologies</span></div></div>
-  <button class="btn fsb" data-fs hidden>Full screen</button>
+  <div class="brand"><div class="eyebrow"><img src="sirius-logo-white.png" alt="Sirius" width="60" height="20">RACING TECHNOLOGIES</div><h1>Pawcision <span>/ Crossover Monitor</span></h1></div>
+  <button class="btn" data-fs hidden>Full screen</button>
   <div class="seg" role="group" aria-label="Units"><button id="uM" aria-pressed="true">m</button><button id="uF" aria-pressed="false">ft</button></div>
 </header>
 
@@ -150,7 +135,7 @@ function judge(e){const d=e.late;
   return {d,cls:'late',word:'Late',adv:'Release about '+fmtD(d-TIGHT/2)+' sooner to tighten it.'};}
 let last=null;
 function show(e){last=e;const j=judge(e);$('dist').textContent=fmtS(j.d);$('verdict').textContent=j.word;$('verdict').className='verdict '+j.cls;
-  $('advice').textContent=j.adv;$('meta').textContent=e.leg+(e.note?' · '+e.note:'');$('resBox').hidden=false}
+  $('advice').textContent=j.adv;$('meta').textContent=e.leg+(e.note?' · '+e.note:'');$('resBox').className='result r-'+j.cls;$('resBox').hidden=false}
 function passEntry(res,leg){const e={leg,gap:res.gapV,note:res.est?'estimated, dogs overlapped':''};
   e.late=res.ppm?res.latePx/res.ppm:-res.gapV*DEF_SPEED;return e}
 
@@ -373,13 +358,13 @@ function sharp(img){const {width:w,height:h,data:d}=img,g=(x,y)=>{const i=(y*w+x
   for(let y=2;y<h-2;y+=3)for(let x=2;x<w-2;x+=3){const l=4*g(x,y)-g(x-1,y)-g(x+1,y)-g(x,y-1)-g(x,y+1);sum+=l*l;n++}return n?sum/n:0}
 // the frame where the outgoing nose crosses, with the lines, both dogs and the distance drawn on
 function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W;c.height=H;x.putImageData(img,0,0);
-  const j=judge(e),col=j.cls==='early'?'#e5372c':j.cls==='tight'?'#1f9d55':'#e2f04a';
-  x.lineWidth=3;x.setLineDash([10,6]);x.strokeStyle='#e2f04a';x.beginPath();x.moveTo(xAt(calib.s,0)*W,0);x.lineTo(xAt(calib.s,1)*W,H);x.stroke();
+  const j=judge(e),col=j.cls==='early'?'#ff596b':j.cls==='tight'?'#3be5a2':'#ffcc70';
+  x.lineWidth=3;x.setLineDash([10,6]);x.strokeStyle='#ffcc70';x.beginPath();x.moveTo(xAt(calib.s,0)*W,0);x.lineTo(xAt(calib.s,1)*W,H);x.stroke();
   if(calib.f){x.strokeStyle='#fff';x.beginPath();x.moveTo(xAt(calib.f,0)*W,0);x.lineTo(xAt(calib.f,1)*W,H);x.stroke()}x.setLineDash([]);
-  (boxes||[]).forEach(b=>{const inc=res.inc.t.pts.some(p=>Math.abs(p.b[0]-b[0])<2&&Math.abs(p.b[1]-b[1])<2);x.strokeStyle=inc?'#e2f04a':'#ff6a5e';x.strokeRect(b[0],b[1],b[2],b[3])});
+  (boxes||[]).forEach(b=>{const inc=res.inc.t.pts.some(p=>Math.abs(p.b[0]-b[0])<2&&Math.abs(p.b[1]-b[1])<2);x.strokeStyle=inc?'#ffcc70':'#ff6a5e';x.strokeRect(b[0],b[1],b[2],b[3])});
   const bh=Math.round(H*.2);x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,H-bh,W,bh);
-  x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px "Barlow Condensed",sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
-  x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px Barlow,sans-serif';x.textAlign='right';x.fillText('Pass '+n+' · '+e.leg,W-12,H-bh/2);
+  x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px system-ui,sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
+  x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px system-ui,sans-serif';x.textAlign='right';x.fillText('Pass '+n+' · '+e.leg,W-12,H-bh/2);
   return c.toDataURL('image/jpeg',0.85)}
 function endRace(){const L=live;L.racing=false;L.buf=[];raceBtn.textContent='Start race';raceBtn.classList.add('go');
   if(L.busy){L.ending=true;$('liveState').textContent='Finishing the last measurement…';return}showGallery()}
@@ -396,14 +381,14 @@ $('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
 
 function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=devicePixelRatio||1;
   if(ov.width!==Math.round(r.width*dpr)){ov.width=Math.round(r.width*dpr);ov.height=Math.round(r.height*dpr)}
-  const W=v.videoWidth,H=v.videoHeight,k=ov.width/W;cx.clearRect(0,0,ov.width,ov.height);cx.lineWidth=3*dpr;cx.font=(14*dpr)+'px Barlow,sans-serif';
+  const W=v.videoWidth,H=v.videoHeight,k=ov.width/W;cx.clearRect(0,0,ov.width,ov.height);cx.lineWidth=3*dpr;cx.font=(14*dpr)+'px system-ui,sans-serif';
   const OW=ov.width,OH=ov.height;
   const vline=(l,col,lab)=>{const x0=xAt(l,0)*OW,x1=xAt(l,1)*OW;cx.strokeStyle=col;cx.lineWidth=3*dpr;cx.beginPath();cx.moveTo(x0,0);cx.lineTo(x1,OH);cx.stroke();
     cx.fillStyle=col;l.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()});
     const mx=(l[0].x+l[1].x)/2*OW,my=(l[0].y+l[1].y)/2*OH;cx.lineWidth=4*dpr;cx.beginPath();cx.arc(mx,my,13*dpr,0,7);cx.stroke();
     const tw=cx.measureText(lab).width,tx=Math.min(OW-tw-6*dpr,Math.max(6*dpr,x0-tw/2));cx.fillStyle='#000a';cx.fillRect(tx-4*dpr,6*dpr,tw+8*dpr,20*dpr);cx.fillStyle=col;cx.fillText(lab,tx,21*dpr)};
-  if(calib){vline(calib.s,'#e2f04a','Start line');if(calib.f)vline(calib.f,'#ffffff',Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')}
-  if(pick){cx.fillStyle=pick.which==='s'?'#e2f04a':'#fff';pick.pts.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()})}
+  if(calib){vline(calib.s,'#ffcc70','Start line');if(calib.f)vline(calib.f,'#ffffff',Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')}
+  if(pick){cx.fillStyle=pick.which==='s'?'#ffcc70':'#fff';pick.pts.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()})}
   cx.lineWidth=3*dpr;
 }
 const ro=new ResizeObserver(draw);ro.observe($('stage'));
