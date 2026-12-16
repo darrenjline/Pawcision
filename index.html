@@ -21,7 +21,14 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-s
 h1,h2,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif}
 .band{padding:16px max(16px,4vw)}
 .wrap{max-width:760px;margin:0 auto}
-header{background:var(--ball);color:var(--ball-ink)}
+header.top{background:var(--ball);color:var(--ball-ink);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,4vw)}
+header.top h1{font-size:28px}
+.main{padding-top:12px}
+@media(orientation:landscape) and (max-height:600px){header.top{display:none}.main{padding-top:6px}.cam{margin-top:0}}
+.more{border-top:1px solid var(--line);padding-top:4px}
+.more>summary{font-weight:600}
+.result{background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;margin-top:12px;display:grid;gap:4px}
+.result .num{font-size:clamp(44px,12vw,72px)}
 header .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 h1{font-size:clamp(32px,8vw,44px);line-height:1.05;margin:0}
 .seg{display:inline-flex;border:2px solid currentColor;border-radius:999px;overflow:hidden}
@@ -31,8 +38,6 @@ h1{font-size:clamp(32px,8vw,44px);line-height:1.05;margin:0}
 label{display:block;font-size:13px;font-weight:600}
 input,select{width:100%;font:16px Barlow,sans-serif;min-height:44px;padding:6px 10px;border:2px solid var(--ball-ink);border-radius:10px;background:#fff;color:#14161a}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
-.result{background:var(--ink);color:var(--bg)}
-.result .wrap{display:grid;gap:6px}
 svg{display:block;width:100%;height:auto}
 .big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .num{font-size:clamp(52px,15vw,84px);line-height:1;font-weight:700}
@@ -100,81 +105,67 @@ dialog::backdrop{background:#0008}
 footer{color:var(--mute);font-size:13px}
 @media(max-width:480px){.setup{grid-template-columns:1fr 1fr}.setup .leg{grid-column:1/-1}.dog{grid-template-columns:5em minmax(0,1fr) 4.5em}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
-@media(prefers-reduced-motion:no-preference){#dogOut{transition:transform .35s ease}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header class="band">
-  <div class="wrap">
-    <h1>Pawcision</h1>
-    <div class="seg" role="group" aria-label="Units">
-      <button id="uM" aria-pressed="true">Metres</button><button id="uF" aria-pressed="false">Feet</button>
-    </div>
-    <div class="setup">
-      <div><label for="dog">Outgoing dog</label><input id="dog" list="dogList" autocomplete="off" placeholder="Name"><datalist id="dogList"></datalist></div>
-      <div><label for="speed" id="speedLbl">Speed at the line</label><input id="speed" type="number" inputmode="decimal" step="0.5" min="1"></div>
-      <div class="leg"><label for="leg">Pass</label>
-        <select id="leg"><option>Dog 1 → 2</option><option>Dog 2 → 3</option><option>Dog 3 → 4</option><option>Re-run</option></select></div>
-    </div>
-  </div>
+<header class="top">
+  <h1>Pawcision</h1>
+  <div class="seg" role="group" aria-label="Units"><button id="uM" aria-pressed="true">m</button><button id="uF" aria-pressed="false">ft</button></div>
 </header>
 
-<div class="band result" aria-live="polite">
+<main class="band main">
   <div class="wrap">
-    <svg viewBox="100 0 400 160" role="img" aria-label="Where the outgoing dog was when the incoming dog crossed the line">
-      <line x1="0" y1="138" x2="600" y2="138" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/>
-      <line x1="300" y1="8" x2="300" y2="146" stroke="#e2f04a" stroke-width="4" stroke-dasharray="10 6"/>
-      <text x="306" y="156" fill="#e2f04a" font-size="14" font-family="Barlow,sans-serif">Start line</text>
-      <text x="106" y="22" fill="currentColor" fill-opacity=".6" font-size="13" font-family="Barlow,sans-serif">← Course</text>
-      <text x="494" y="22" text-anchor="end" fill="currentColor" fill-opacity=".6" font-size="13" font-family="Barlow,sans-serif">Run-back →</text>
-      <g transform="translate(300 86)">
-        <path d="M0 6c-6-2-12-1-16 3l-4-8c-3-4-9-3-10 1l-2 6c-8 0-16 2-22 6l-40 2c-6-3-12-1-14 3l14 3c-3 6-2 14 3 20l-6 18h9l7-16 30 0 6 16h9l-4-18c8-4 14-10 18-18 6 0 12-3 14-8l12-3z" fill="#e2f04a"/>
-        <text x="-60" y="-8" text-anchor="middle" fill="#e2f04a" font-size="14" font-family="Barlow,sans-serif">Incoming</text></g>
-      <g id="dogOut" transform="translate(300 0)"><g transform="translate(0 34) scale(-1 1)">
-        <path d="M0 6c-6-2-12-1-16 3l-4-8c-3-4-9-3-10 1l-2 6c-8 0-16 2-22 6l-40 2c-6-3-12-1-14 3l14 3c-3 6-2 14 3 20l-6 18h9l7-16 30 0 6 16h9l-4-18c8-4 14-10 18-18 6 0 12-3 14-8l12-3z" fill="currentColor"/></g>
-        <text x="60" y="30" text-anchor="middle" fill="currentColor" font-size="14" font-family="Barlow,sans-serif">Outgoing</text></g>
-    </svg>
-    <div class="big"><span class="num" id="dist">0.45 m</span><span class="verdict late" id="verdict">Late</span></div>
-    <p class="advice" id="advice">Release a touch sooner.</p>
-    <p class="sub" id="meta">Example pass. Yours will show here.</p>
+    <div class="row cam">
+      <button class="btn ball wide" id="liveBtn">Start camera</button>
+      <button class="btn" id="newRace" hidden>New race</button>
+    </div>
+    <p class="hint" id="startHint">Point the phone side-on at the start line, keep it still, and press Start camera.</p>
+    <div class="stage" id="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
+    <div id="liveBox" hidden><div class="bar"><i id="meter"></i></div></div>
+    <div class="row" id="lineTools" hidden>
+      <button class="btn" id="recal">Find start line</button>
+      <button class="btn" id="addMark">Add 5 ft line</button>
+    </div>
+    <div class="callout" id="say" hidden></div>
+    <div class="result" id="resBox" hidden aria-live="polite">
+      <div class="big"><span class="num" id="dist"></span><span class="verdict" id="verdict"></span></div>
+      <p class="advice" id="advice"></p>
+      <p class="sub" id="meta"></p>
+    </div>
+    <div id="passes"></div>
   </div>
-</div>
+</main>
 
-<div class="band">
+<details class="band more" id="more">
+  <summary>More options</summary>
   <div class="wrap">
+    <h2>Setup</h2>
+    <div class="setup">
+      <div><label for="dog">Outgoing dog (optional)</label><input id="dog" list="dogList" autocomplete="off" placeholder="Name"><datalist id="dogList"></datalist></div>
+      <div><label for="speed" id="speedLbl">Speed at the line</label><input id="speed" type="number" inputmode="decimal" step="0.5" min="1"></div>
+      <div><label for="markD" id="markLbl">Run-back marker</label><input id="markD" type="number" inputmode="decimal" step="0.1" min="0.1"></div>
+      <div id="sideBox"><label for="side">Run-back is on the</label><select id="side"><option value="-1">Right of the line</option><option value="1">Left of the line</option></select></div>
+    </div>
+    <p class="hint">Speed is only used when there's no 5 ft line on screen. Without the 5 ft line, the app also needs to know which side the run-back is.</p>
+
     <nav role="tablist">
-      <button role="tab" id="tVid" aria-selected="true">Film</button>
-      <button role="tab" id="tLog" aria-selected="false">Log</button>
-      <button role="tab" id="tTap" aria-selected="false">Tap</button>
+      <button role="tab" id="tVid" aria-selected="true">Recorded clip</button>
+      <button role="tab" id="tLog" aria-selected="false">Saved passes</button>
+      <button role="tab" id="tTap" aria-selected="false">Tap timing</button>
     </nav>
 
     <section id="pVid">
-      <ol class="steps">
-        <li id="s1">Stand the phone side-on to the start line, on a tripod or fence clamp, with the line in view. Press Start live camera, or film the race in slow motion and open the clip.</li>
-        <li id="s2">Open the clip here. The app finds the start line and draws it. Drag it if it's off, and add the 5 ft line in the run-back for exact distances. Keep the phone still and it remembers both lines.</li>
-        <li id="s3">Press Find the crossovers. The app picks out every changeover in the race, finds both dogs and measures each pass.</li>
-      </ol>
       <div class="row">
-        <button class="btn ball wide" id="liveBtn">Start live camera</button>
-        <button class="btn" id="newRace" hidden>New race</button>
-      </div>
-      <div id="liveBox" hidden>
-        <p class="hint" id="liveState">Watching the line…</p>
-        <div class="bar"><i id="meter"></i></div>
-      </div>
-      <div class="row">
-        <label class="btn solid wide" for="file">Or open a recorded clip</label>
-        <input id="file" type="file" accept="video/*" capture="environment" style="position:absolute;opacity:0;width:1px;height:1px">
+        <label class="btn solid wide" for="file">Open a recorded clip</label>
+        <input id="file" type="file" accept="video/*" style="position:absolute;opacity:0;width:1px;height:1px">
       </div>
       <div class="row">
         <div style="flex:1;min-width:150px"><label for="slow">Filmed at</label>
           <select id="slow"><option value="1">Normal speed</option><option value="2">60 fps</option><option value="4" selected>Slow-mo 120 fps</option><option value="8">Slow-mo 240 fps</option></select></div>
-        <div style="flex:1;min-width:150px"><label for="markD" id="markLbl">Run-back marker</label><input id="markD" type="number" inputmode="decimal" step="0.1" min="0.1"></div>
+        <div style="flex:1;min-width:150px"><label for="leg">Pass (for hand marking)</label>
+          <select id="leg"><option>Dog 1 → 2</option><option>Dog 2 → 3</option><option>Dog 3 → 4</option><option>Re-run</option></select></div>
       </div>
-      <div class="stage" id="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
-      <div class="callout" id="say" hidden></div>
-      <div class="bar" id="bar" hidden><i id="barI"></i></div>
       <div id="ctl" hidden>
         <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Video position">
         <div class="row">
@@ -182,14 +173,8 @@ footer{color:var(--mute);font-size:13px}
           <button class="btn" id="play">Play</button>
           <button class="btn" id="f1">+ frame</button><button class="btn" id="f10">+10</button>
         </div>
-        <div class="row"><button class="btn ball wide" id="find">Find the crossovers</button></div>
-        <div id="passes"></div>
-        <div class="row">
-          <button class="btn" id="recal">Find start line again</button>
-          <button class="btn" id="addMark">Add 5 ft line</button>
-          <div id="sideBox" style="flex:1;min-width:160px"><label for="side">Run-back is on the</label><select id="side"><option value="-1">Right of the line</option><option value="1">Left of the line</option></select></div>
-        </div>
-        <p class="hint">Drag a line sideways to move it. Without the 5 ft line, distance comes from the time gap × the dog's speed above.</p>
+        <div class="row"><button class="btn ball wide" id="find">Find the crossovers in this clip</button></div>
+        <div class="bar" id="bar" hidden><i id="barI"></i></div>
         <div class="row"><button class="btn" id="vSave" disabled>Save to log</button></div>
         <details id="manual">
           <summary>Mark it by hand instead</summary>
@@ -209,7 +194,7 @@ footer{color:var(--mute);font-size:13px}
     </section>
 
     <section id="pTap" hidden>
-      <p class="hint">For when you can't film. Tap each dog as its nose crosses, in any order. Thumbs are slower than a camera, about a tenth of a second, so treat these as a rough guide.</p>
+      <p class="hint">For when you can't use the camera. Tap each dog as its nose crosses, in any order. Thumbs are about a tenth of a second slow, so treat these as a rough guide.</p>
       <div class="pads">
         <button class="pad" id="padOut">Outgoing<small>nose crosses the line</small></button>
         <button class="pad" id="padIn">Incoming<small>nose crosses the line</small></button>
@@ -217,10 +202,9 @@ footer{color:var(--mute);font-size:13px}
       <div class="row"><span id="status">Ready.</span></div>
       <div class="row"><button class="btn" id="tapReset">Reset</button><button class="btn" id="undo" hidden>Undo last save</button></div>
     </section>
+    <p class="hint">Early means the outgoing dog's nose crossed the line before the incoming dog's. Everything runs and is saved on this phone.</p>
   </div>
-</div>
-
-<footer class="band"><div class="wrap">Early means the outgoing dog's nose crossed the line before the incoming dog's. Dog detection runs on this phone; the first use downloads a 24 MB detector. Passes are saved on this phone only.</div></footer>
+</details>
 
 <dialog id="dlg"><p>Clear every saved pass?</p><div class="row"><button class="btn solid" id="dlgYes">Clear</button><button class="btn" id="dlgNo">Cancel</button></div></dialog>
 
@@ -254,7 +238,7 @@ function show(e){last=e;const j=judge(e);
   $('dist').textContent=Math.abs(j.d)<0.02?(units==='m'?'0.00 m':'0.0 ft'):fmtD(j.d);
   $('verdict').textContent=j.word;$('verdict').className='verdict '+j.cls;$('advice').textContent=j.adv;
   $('meta').textContent=(e.dog||'Unnamed dog')+' · '+e.leg+' · '+(HOW[e.how]||e.how)+' · '+(e.gap>0?'+':'')+e.gap.toFixed(3)+' s'+(e.note?' · '+e.note:'');
-  const px=Math.max(-180,Math.min(180,j.d*40));$('dogOut').setAttribute('transform','translate('+(300-px)+' 0)');}
+  $('resBox').hidden=false}
 function entry(gap,how,extra){const dog=$('dog').value.trim();return Object.assign({dog,leg:$('leg').value,gap,spd:curSpeed(),how},extra||{})}
 function save(e){e.t=Date.now();if(e.dog&&e.how!=='auto'){speeds[e.dog]=e.spd;store.set('speeds',speeds)}
   log.unshift(e);store.set('log',log);show(e);renderLog()}
@@ -265,12 +249,15 @@ const factor=()=>+$('slow').value;
 const STEP=1/30;
 let live=null,url=null,frames=[],found=null,passes=[],mOut=null,mIn=null,drag=null;
 function say(t,go){$('say').hidden=!t;$('say').textContent=t||'';$('say').className='callout'+(go?' go':'')}
-function stepsDone(){$('s1').className=v.src?'done':'';$('s2').className=calib?'done':'';$('s3').className=passes.length?'done':''}
+function stepsDone(){}
 
 $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;if(live)stopLive();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);
   frames=[];found=null;passes=[];$('passes').innerHTML='';mOut=mIn=null;markText();v.src=url;$('vSave').disabled=true};
-v.onloadedmetadata=()=>{$('stage').hidden=false;$('ctl').hidden=false;
-  $('stage').style.aspectRatio=v.videoWidth+'/'+v.videoHeight;$('stage').style.width='min(100%, calc(60vh * '+(v.videoWidth/v.videoHeight)+'))';
+// size the picture to the camera or clip; runs again when the phone is turned and the camera swaps width and height
+function fitStage(){if(!v.videoWidth)return;const r=v.videoWidth/v.videoHeight,st=$('stage');
+  st.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;st.style.width='min(100%, calc((100vh - '+(r>1?90:260)+'px) * '+r+'))';draw()}
+v.addEventListener('resize',fitStage);
+v.onloadedmetadata=()=>{$('stage').hidden=false;$('lineTools').hidden=false;$('startHint').hidden=true;if(!live)$('ctl').hidden=false;fitStage();
   if(!live){const p=v.play();if(p)p.then(()=>{v.pause();v.currentTime=0}).catch(()=>{})}
   stepsDone();requestAnimationFrame(draw)};
 v.onloadeddata=()=>{if(live)return;if(!calib){setTimeout(autoLines,150)}else{say('Lines loaded from last time. If the phone has moved, drag them or press Find start line again.');lineUi()}};
@@ -455,17 +442,14 @@ async function startLive(){
     live={st,buf:[],base:{a:0,b:0},bg:null,n:0,trig:null,cool:0,busy:false,leg:0};
     if(url){URL.revokeObjectURL(url);url=null}v.removeAttribute('src');v.srcObject=st;await v.play();
     passes=[];$('passes').innerHTML='';frames=[];found=null;
-    $('liveBtn').textContent='Stop camera';$('newRace').hidden=false;$('liveBox').hidden=false;$('scrub').hidden=true;
-    for(const id of ['b10','b1','play','f1','f10','find'])$(id).parentElement.hidden=true;
-    $('manual').hidden=true;
+    $('liveBtn').textContent='Stop camera';$('ctl').hidden=true;$('newRace').hidden=false;$('liveBox').hidden=false;
     say(calib?'Camera on. Check the lines sit on the start line and 5 ft marker.':'Camera on. Finding the start line…',true);
     getModel().then(()=>say('Ready. Results appear here as each changeover happens.',true)).catch(e=>say(e.message));
     const tick=()=>{if(!live)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
     tick();
   }catch(e){say(location.protocol==='https:'&&!navigator.mediaDevices?'This browser has no camera access.':'The camera is blocked on this page. It works once the app is on its own site; until then, open a recorded clip.');stopLive()}}
 function stopLive(){if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());live=null;v.srcObject=null;
-  $('liveBtn').textContent='Start live camera';$('newRace').hidden=true;$('liveBox').hidden=true;$('scrub').hidden=false;
-  for(const id of ['b10','b1','play','f1','f10','find'])$(id).parentElement.hidden=false;$('manual').hidden=false}
+  $('liveBtn').textContent='Start camera';$('newRace').hidden=true;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('startHint').hidden=false}
 $('liveBtn').onclick=()=>live?stopLive():startLive();
 $('newRace').onclick=()=>{if(!live)return;live.leg=0;passes=[];$('passes').innerHTML='';say('New race. Watching the line.',true)};
 const LW=416, SW=160;
@@ -496,7 +480,8 @@ async function analyseLive(at){const L=live;L.busy=true;$('liveState').textConte
     const fr=[];for(const f of win){const det=await m.detect(f.img,10,0.25);fr.push({t:f.t,boxes:det.filter(d=>d.class==='dog').map(d=>d.bbox)})}
     const W=win.length?win[0].img.width:LW,H=win.length?win[0].img.height:1,step=win.length>1?(win[win.length-1].t-win[0].t)/(win.length-1):1/30;
     const res=solve(fr,calib,W,H,step);
-    if(res.ok&&live===L){const order=store.get('order',{}),leg=LEGS[L.leg]||'Re-run';L.leg++;
+    const seen=fr.some(f=>f.boxes.length);
+    if(!seen){}else if(res.ok&&live===L){const order=store.get('order',{}),leg=LEGS[L.leg]||'Re-run';L.leg++;
       const p={res,live:true,e:passEntry(res,leg,order[leg]||'')};p.e.gap=res.gapV;passes.forEach(q=>q.on=false);p.on=true;passes.push(p);show(p.e);renderPasses();
       say(leg+': '+judge(p.e).word+' '+fmtD(judge(p.e).d)+'. Watching for the next changeover.',true)}
     else if(live===L)say('Something crossed the line but both dogs could not be followed. Still watching.')
@@ -551,7 +536,7 @@ $('speed').addEventListener('change',()=>{const n=$('dog').value.trim();if(n){sp
 $('dog').value=store.get('lastDog','');$('dog').addEventListener('input',()=>store.set('lastDog',$('dog').value));
 $('slow').value=store.get('slow','4');
 setUnits(units);stepsDone();lineUi();
-if(log.length)show(log[0]);else{show({dog:'Example',leg:'Dog 1 → 2',gap:-0.056,spd:8,how:'auto'});$('meta').textContent='Example pass. Yours will show here.'}
+
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 window.__xg={_setPasses:a=>{passes=a.map((res,i)=>({res,e:passEntry(res,LEGS[i]||'Re-run','')}));passes[0].on=true;renderPasses()},pickPasses,scan,solve,getModel,ridges,autoLines,get calib(){return calib}};
 });
