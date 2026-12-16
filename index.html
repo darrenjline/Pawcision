@@ -25,6 +25,14 @@ header.top{background:var(--ball);color:var(--ball-ink);display:flex;align-items
 header.top h1{font-size:28px}
 .main{padding-top:12px}
 @media(orientation:landscape) and (max-height:600px){header.top{display:none}.main{padding-top:6px}.cam{margin-top:0}}
+
+.btn.hold{flex:2;min-height:96px;font:700 24px/1.1 "Barlow Condensed",sans-serif;background:var(--red);border-color:var(--red);color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.btn.hold.on{background:#8f1d16;border-color:#8f1d16}
+#endRace{flex:1;min-height:96px}
+.shots{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin-top:8px}
+.shots figure{flex:0 0 100%;scroll-snap-align:center;margin:0;min-width:0}
+.shots img{width:100%;display:block;border-radius:12px;background:#000}
+.shots figcaption{margin-top:6px;font-weight:600}
 .more{border-top:1px solid var(--line);padding-top:4px}
 .more>summary{font-weight:600}
 .result{background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;margin-top:12px;display:grid;gap:4px}
@@ -116,16 +124,30 @@ footer{color:var(--mute);font-size:13px}
 
 <main class="band main">
   <div class="wrap">
-    <div class="row cam">
+    <div class="row cam" id="startRow">
       <button class="btn ball wide" id="liveBtn">Start camera</button>
-      <button class="btn" id="newRace" hidden>New race</button>
     </div>
     <p class="hint" id="startHint">Point the phone side-on at the start line, keep it still, and press Start camera.</p>
     <div class="stage" id="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
-    <div id="liveBox" hidden><div class="bar"><i id="meter"></i></div></div>
+    <div id="liveBox" hidden>
+      <div class="row cam">
+        <button class="btn hold" id="hold">Hold while the dogs pass</button>
+        <button class="btn" id="endRace">End race</button>
+      </div>
+      <p class="hint" id="liveState">Press and hold as the incoming dog comes in. Let go once the outgoing dog is over the line.</p>
+    </div>
     <div class="row" id="lineTools" hidden>
       <button class="btn" id="recal">Find start line</button>
       <button class="btn" id="addMark">Add 5 ft line</button>
+      <button class="btn" id="stopCam">Stop camera</button>
+    </div>
+    <div id="gallery" hidden>
+      <h2 id="galTitle">Race results</h2>
+      <div class="shots" id="shots" tabindex="0" aria-label="Pass photos"></div>
+      <div class="row">
+        <button class="btn" id="gPrev">Previous</button><button class="btn" id="gNext">Next</button>
+        <button class="btn ball wide" id="newRace">New race</button>
+      </div>
     </div>
     <div class="callout" id="say" hidden></div>
     <div class="result" id="resBox" hidden aria-live="polite">
@@ -228,14 +250,17 @@ function showInputs(){const s=speeds[$('dog').value.trim()]||DEF_SPEED;
 function setUnits(u){units=u;store.set('units',u);$('uM').setAttribute('aria-pressed',u==='m');$('uF').setAttribute('aria-pressed',u==='ft');showInputs();if(last)show(last);renderLog()}
 
 // d = metres the outgoing nose was past the line when the incoming nose crossed (positive = early)
-function judge(e){const d=e.dist!=null?e.dist:e.gap*e.spd;
-  if(d>0.02) return {d,cls:'early',word:'Early',adv:'Fault risk. Hold the dog back about '+fmtD(d)+' longer in the incoming run.'};
-  if(-d<=TIGHT) return {d,cls:'tight',word:'Tight pass',adv:'Nose to nose within '+fmtD(TIGHT)+'. Keep this release point.'};
-  return {d,cls:'late',word:'Late',adv:'Release about '+fmtD(-d-TIGHT/2)+' sooner to tighten it.'};}
+// d = where the incoming dog's nose was when the outgoing dog's nose crossed the line, in metres:
+// negative = still short of the line (early pass), positive = already over (late pass)
+function judge(e){const d=e.late!=null?e.late:-(e.dist!=null?e.dist:e.gap*e.spd);
+  if(d<-0.02) return {d,cls:'early',word:'Early',adv:'Fault risk. Hold the dog back about '+fmtD(d)+' longer in the incoming run.'};
+  if(d<=TIGHT) return {d,cls:'tight',word:'Tight pass',adv:'Nose to nose within '+fmtD(TIGHT)+'. Keep this release point.'};
+  return {d,cls:'late',word:'Late',adv:'Release about '+fmtD(d-TIGHT/2)+' sooner to tighten it.'};}
+const fmtS=m=>(m<-0.004?'−':'+')+fmtD(m);
 let last=null;
 const HOW={tap:'taps',video:'marked by hand',auto:'found automatically'};
 function show(e){last=e;const j=judge(e);
-  $('dist').textContent=Math.abs(j.d)<0.02?(units==='m'?'0.00 m':'0.0 ft'):fmtD(j.d);
+  $('dist').textContent=fmtS(j.d);
   $('verdict').textContent=j.word;$('verdict').className='verdict '+j.cls;$('advice').textContent=j.adv;
   $('meta').textContent=(e.dog||'Unnamed dog')+' · '+e.leg+' · '+(HOW[e.how]||e.how)+' · '+(e.gap>0?'+':'')+e.gap.toFixed(3)+' s'+(e.note?' · '+e.note:'');
   $('resBox').hidden=false}
@@ -333,7 +358,8 @@ function solve(frames,c,W,H,step=STEP){
   // where the outgoing nose was when the incoming nose crossed
   const near=out.pts.slice().sort((p,q)=>Math.abs(p.t-inc.tc)-Math.abs(q.t-inc.tc)).slice(0,6);
   const f=fit(near);
-  return {ok:true,tracks,g,inc,out,distPx:f.at(inc.tc),gapV:inc.tc-out.tc,est:inc.est||out.est,speedPx:f.k}}
+  const nearI=inc.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc)).slice(0,6),fi=fit(nearI);
+  return {ok:true,tracks,g,inc,out,distPx:f.at(inc.tc),latePx:fi.at(out.tc),gapV:inc.tc-out.tc,est:inc.est||out.est,speedPx:f.k}}
 
 let model=null;
 async function getModel(){if(model)return model;
@@ -381,10 +407,11 @@ async function detectWindow(m,t0,t1,step,cv,c2,sc,label){const fr=[],n=Math.max(
   return fr}
 const LEGS=['Dog 1 → 2','Dog 2 → 3','Dog 3 → 4'];
 function passEntry(res,leg,dog){const f=live?1:factor(),ppm=res.g.pxPerM,extra={note:res.est?'estimated through overlap':''};
-  if(ppm){extra.dist=res.distPx/ppm;const spd=res.speedPx*f/ppm;if(spd>1)extra.spd=spd}
-  const e=entry(res.gapV/f,'auto',extra);e.leg=leg;e.dog=dog;if(!ppm)e.spd=speeds[dog]||curSpeed();return e}
+  const e=entry(res.gapV/f,'auto',extra);e.leg=leg;e.dog=dog;if(!ppm)e.spd=speeds[dog]||curSpeed();
+  if(ppm){e.late=res.latePx/ppm;const spd=res.speedPx*f/ppm;if(spd>1)e.spd=spd}else e.late=-(res.gapV/f)*e.spd;
+  return e}
 function renderPasses(){const order=store.get('order',{});
-  $('passes').innerHTML=passes.map((p,i)=>{const j=judge(p.e);return '<div class="pass'+(p.on?' on':'')+'"><div><strong>'+esc(p.e.leg)+'</strong> · <span class="res '+j.cls+'">'+j.word+' '+fmtD(j.d)+'</span>'+(p.e.note?'<span class="mk">'+esc(p.e.note)+'</span>':'')+'</div>'
+  $('passes').innerHTML=passes.map((p,i)=>{const j=judge(p.e);return '<div class="pass'+(p.on?' on':'')+'"><div><strong>'+esc(p.e.leg)+'</strong> · <span class="res '+j.cls+'">'+j.word+' '+fmtS(j.d)+'</span>'+(p.e.note?'<span class="mk">'+esc(p.e.note)+'</span>':'')+'</div>'
     +'<div class="acts"><button class="btn" data-show="'+i+'">Show</button><button class="btn solid" data-save="'+i+'"'+(p.saved?' disabled':'')+'>'+(p.saved?'Saved':'Save')+'</button></div>'
     +'<input data-dog="'+i+'" list="dogList" placeholder="Outgoing dog" aria-label="Outgoing dog for '+esc(p.e.leg)+'" value="'+esc(p.e.dog||'')+'"></div>'}).join('')
     +(passes.length>1?'<div class="row"><button class="btn" id="saveAll">Save all passes</button></div>':'')}
@@ -435,58 +462,78 @@ function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=d
 const ro=new ResizeObserver(draw);ro.observe($('stage'));
 
 // ---------- live camera
-// Keeps the last 1.5 s of small frames. When both sides of the line move at once, it waits a moment,
-// then runs the dog detector on the frames around that moment and adds the pass to the list.
+// While the hold button is down, every camera frame is kept (up to 4 s). On release the dog detector runs over
+// those frames, finds the moment the outgoing dog's nose crosses the start line, works out where the incoming
+// dog's nose was at that moment, and saves a photo of that frame with the distance drawn on it.
+const BW=480,HOLD_MAX=4,PRE=0.6;
+const bc=document.createElement('canvas'),bx2=bc.getContext('2d',{willReadFrequently:true});
 async function startLive(){
   try{const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',frameRate:{ideal:60},width:{ideal:1280},height:{ideal:720}}});
-    live={st,buf:[],base:{a:0,b:0},bg:null,n:0,trig:null,cool:0,busy:false,leg:0};
+    live={st,buf:[],holding:false,busy:0,race:[]};
     if(url){URL.revokeObjectURL(url);url=null}v.removeAttribute('src');v.srcObject=st;await v.play();
-    passes=[];$('passes').innerHTML='';frames=[];found=null;
-    $('liveBtn').textContent='Stop camera';$('ctl').hidden=true;$('newRace').hidden=false;$('liveBox').hidden=false;
-    say(calib?'Camera on. Check the lines sit on the start line and 5 ft marker.':'Camera on. Finding the start line…',true);
-    getModel().then(()=>say('Ready. Results appear here as each changeover happens.',true)).catch(e=>say(e.message));
+    passes=[];$('passes').innerHTML='';frames=[];found=null;$('ctl').hidden=true;
+    $('startRow').hidden=true;$('liveBox').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;
+    say(calib?'Check the yellow line sits on the start line and the white line on the 5 ft marker.':'Finding the start line…',true);
+    getModel().then(()=>say('Ready. Hold the red button as each changeover happens.',true)).catch(e=>say(e.message));
     const tick=()=>{if(!live)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
     tick();
-  }catch(e){say(location.protocol==='https:'&&!navigator.mediaDevices?'This browser has no camera access.':'The camera is blocked on this page. It works once the app is on its own site; until then, open a recorded clip.');stopLive()}}
+  }catch(e){say(!navigator.mediaDevices?'This browser has no camera access.':'The camera could not start. Check the camera permission for this site and try again.');stopLive()}}
 function stopLive(){if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());live=null;v.srcObject=null;
-  $('liveBtn').textContent='Start camera';$('newRace').hidden=true;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('startHint').hidden=false}
-$('liveBtn').onclick=()=>live?stopLive():startLive();
-$('newRace').onclick=()=>{if(!live)return;live.leg=0;passes=[];$('passes').innerHTML='';say('New race. Watching the line.',true)};
-const LW=416, SW=160;
-const lc=document.createElement('canvas'),lx2=lc.getContext('2d',{willReadFrequently:true});
-const mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willReadFrequently:true});
+  $('startRow').hidden=false;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('startHint').hidden=false}
+$('liveBtn').onclick=startLive;$('stopCam').onclick=stopLive;
 function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   if(!calib){autoLines();return}
-  const t=performance.now()/1000,lh=Math.round(LW*H/W),sh=Math.round(SW*H/W);
-  if(lc.width!==LW||lc.height!==lh){lc.width=LW;lc.height=lh;mc.width=SW;mc.height=sh;live.bg=null}
-  lx2.drawImage(v,0,0,LW,lh);live.buf.push({t,img:lx2.getImageData(0,0,LW,lh)});
-  while(live.buf.length&&live.buf[0].t<t-1.5)live.buf.shift();
-  // motion either side of the line
-  mx2.drawImage(v,0,0,SW,sh);const d=mx2.getImageData(0,0,SW,sh).data,cur=new Float32Array(SW*sh);
-  for(let i=0;i<SW*sh;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
-  // background model: a slowly updated picture of the empty scene; anything that differs is "something there"
-  const L=live;if(!L.bg||L.bg.length!==cur.length){L.bg=cur;L.n=0;return}L.n++;
-  const g=geom(calib,SW),sw=Math.max(4,Math.min(SW*.2,g.pxPerM?1.5*g.pxPerM:SW*.12)),x0=g.lx(),cs=g.course,bg=L.bg;
-  const occ=(a,b)=>{let on=0,n=0;for(let y=0;y<sh;y++)for(let x=Math.max(0,Math.round(a));x<=Math.min(SW-1,Math.round(b));x++){const i=y*SW+x;if(Math.abs(cur[i]-bg[i])>25)on++;n++}return n?on/n:0};
-  const ma=cs>0?occ(x0+1,x0+sw):occ(x0-sw,x0-1), mb=cs>0?occ(x0-sw,x0-1):occ(x0+1,x0+sw);
-  const thrA=Math.max(.04,L.base.a*3),thrB=Math.max(.04,L.base.b*3),lvl=L.n<30?0:Math.min(ma/thrA,mb/thrB);
-  $('meter').style.width=Math.min(100,lvl*100)+'%';$('meter').style.background=lvl>=1?'var(--red)':'var(--go)';
-  const rate=lvl<0.5?.03:.002;for(let i=0;i<cur.length;i++)bg[i]+=(cur[i]-bg[i])*rate;
-  if(lvl<0.5){L.base.a=L.base.a*.98+ma*.02;L.base.b=L.base.b*.98+mb*.02}
-  if(lvl>=1&&t>L.cool){if(!L.trig||lvl>L.trig.lvl)L.trig={t,lvl}}
-  if(L.trig&&t>L.trig.t+0.45&&!L.busy){const at=L.trig.t;L.trig=null;L.cool=at+1.5;analyseLive(at)}}
-async function analyseLive(at){const L=live;L.busy=true;$('liveState').textContent='Measuring the pass…';
-  try{const m=await getModel();const win=L.buf.filter(f=>f.t>=at-0.45&&f.t<=at+0.45);
-    const fr=[];for(const f of win){const det=await m.detect(f.img,10,0.25);fr.push({t:f.t,boxes:det.filter(d=>d.class==='dog').map(d=>d.bbox)})}
-    const W=win.length?win[0].img.width:LW,H=win.length?win[0].img.height:1,step=win.length>1?(win[win.length-1].t-win[0].t)/(win.length-1):1/30;
-    const res=solve(fr,calib,W,H,step);
-    const seen=fr.some(f=>f.boxes.length);
-    if(!seen){}else if(res.ok&&live===L){const order=store.get('order',{}),leg=LEGS[L.leg]||'Re-run';L.leg++;
-      const p={res,live:true,e:passEntry(res,leg,order[leg]||'')};p.e.gap=res.gapV;passes.forEach(q=>q.on=false);p.on=true;passes.push(p);show(p.e);renderPasses();
-      say(leg+': '+judge(p.e).word+' '+fmtD(judge(p.e).d)+'. Watching for the next changeover.',true)}
-    else if(live===L)say('Something crossed the line but both dogs could not be followed. Still watching.')
-  }catch(e){say(e.message)}
-  L.busy=false;$('liveState').textContent='Watching the line…'}
+  const t=performance.now()/1000,bh=Math.round(BW*H/W);
+  if(bc.width!==BW||bc.height!==bh){bc.width=BW;bc.height=bh;live.buf=[]}
+  bx2.drawImage(v,0,0,BW,bh);live.buf.push({t,img:bx2.getImageData(0,0,BW,bh)});
+  const keep=live.holding?HOLD_MAX:PRE;while(live.buf.length&&live.buf[0].t<t-keep)live.buf.shift()}
+const hold=$('hold');
+const holdOn=ev=>{ev.preventDefault();if(!live||live.holding)return;try{hold.setPointerCapture(ev.pointerId)}catch(e){}live.holding=true;hold.classList.add('on');hold.textContent='Recording… let go after the pass'};
+const holdOff=()=>{if(!live||!live.holding)return;live.holding=false;hold.classList.remove('on');hold.textContent='Hold while the dogs pass';
+  const clip=live.buf;live.buf=[];analyseHold(clip)};
+hold.addEventListener('pointerdown',holdOn);hold.addEventListener('pointerup',holdOff);hold.addEventListener('pointercancel',holdOff);
+hold.addEventListener('contextmenu',e=>e.preventDefault());
+async function analyseHold(clip){const L=live;if(!L)return;const n=L.race.length+1,leg=LEGS[n-1]||'Re-run';
+  if(clip.length<5){say('That was too short. Hold the button for the whole changeover.');return}
+  L.busy++;$('liveState').textContent='Measuring pass '+n+'…';
+  try{const m=await getModel(),W=clip[0].img.width,H=clip[0].img.height;
+    const dt=(clip[clip.length-1].t-clip[0].t)/(clip.length-1),k=Math.max(1,Math.round(0.05/dt));
+    const det=new Map(),run=async i=>{if(det.has(i))return;const d=await m.detect(clip[i].img,10,0.25);det.set(i,d.filter(x=>x.class==='dog').map(x=>x.bbox))};
+    const frs=()=>[...det.keys()].sort((a,b)=>a-b).map(i=>({t:clip[i].t,i,boxes:det.get(i)}));
+    for(let i=0;i<clip.length;i+=k)await run(i);                                   // quick look, about 20 frames a second
+    let res=solve(frs(),calib,W,H,k*dt);
+    if(res.ok){const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
+      for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
+      res=solve(frs(),calib,W,H,dt)}
+    if(!res.ok){say('Pass '+n+': '+res.why+' Make sure both dogs are in view and side-on.');return}
+    const order=store.get('order',{}),e=passEntry(res,leg,order[leg]||'');e.gap=res.gapV;save(e);
+    const fi=clip.reduce((b,f,i)=>Math.abs(f.t-res.out.tc)<Math.abs(clip[b].t-res.out.tc)?i:b,0);
+    await run(fi);const img=photo(clip[fi].img,det.get(fi),res,e,n);
+    if(live===L)L.race.push({img,e,n});
+    say('Pass '+n+' ('+leg+'): '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
+  }catch(err){say((err&&err.message)||'Could not measure that pass.')}
+  finally{L.busy--;if(live===L)$('liveState').textContent=L.race.length+(L.race.length===1?' pass':' passes')+' recorded. Hold again for the next changeover.'}}
+// the frame where the outgoing nose crosses, with the lines, both dogs and the distance drawn on
+function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W;c.height=H;x.putImageData(img,0,0);
+  const j=judge(e),col=j.cls==='early'?'#e5372c':j.cls==='tight'?'#1f9d55':'#e2f04a';
+  x.lineWidth=3;x.setLineDash([10,6]);x.strokeStyle='#e2f04a';x.beginPath();x.moveTo(calib.sx*W,0);x.lineTo(calib.sx*W,H);x.stroke();
+  if(calib.fx!=null){x.strokeStyle='#fff';x.beginPath();x.moveTo(calib.fx*W,0);x.lineTo(calib.fx*W,H);x.stroke()}x.setLineDash([]);
+  (boxes||[]).forEach(b=>{const inc=res.inc.t.pts.some(p=>Math.abs(p.b[0]-b[0])<2&&Math.abs(p.b[1]-b[1])<2);x.strokeStyle=inc?'#e2f04a':'#ff6a5e';x.strokeRect(b[0],b[1],b[2],b[3])});
+  const bh=Math.round(H*.2);x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,H-bh,W,bh);
+  x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px "Barlow Condensed",sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
+  x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px Barlow,sans-serif';x.textAlign='right';x.fillText('Pass '+n+' · '+e.leg,W-12,H-bh/2);
+  return c.toDataURL('image/jpeg',0.85)}
+$('endRace').onclick=()=>{if(!live)return;const r=live.race;
+  if(live.busy){say('Still measuring the last pass. Try again in a moment.');return}
+  $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No passes recorded this race';
+  $('shots').innerHTML=r.map(p=>'<figure><img alt="Pass '+p.n+'" src="'+p.img+'"><figcaption>Pass '+p.n+' · '+esc(p.e.leg)+' · '+judge(p.e).word+' '+fmtS(judge(p.e).d)+'</figcaption></figure>').join('');
+  $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0};
+const slide=d=>{const sh=$('shots');sh.scrollTo({left:sh.scrollLeft+d*sh.clientWidth,behavior:'smooth'})};
+$('gPrev').onclick=()=>slide(-1);$('gNext').onclick=()=>slide(1);
+$('shots').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')slide(-1);if(e.key==='ArrowRight')slide(1)});
+$('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
+  live.race=[];live.buf=[];$('gallery').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('resBox').hidden=true;fitStage();
+  $('liveState').textContent='New race. Hold the red button as each changeover happens.';say('')};
 
 // manual marking
 function markText(){$('mOutT').textContent=mOut==null?'not marked':mOut.toFixed(3)+' s';$('mInT').textContent=mIn==null?'not marked':mIn.toFixed(3)+' s';
@@ -514,14 +561,14 @@ function renderLog(){
   if(!log.length){$('dogs').innerHTML='<p class="empty">No passes saved yet.</p>';$('rows').innerHTML='';return}
   const names=[...new Set(log.map(e=>e.dog||'Unnamed'))];
   $('dogs').innerHTML=names.map(n=>{const ds=log.filter(e=>(e.dog||'Unnamed')===n).map(e=>judge(e).d);
-    const avg=ds.reduce((a,b)=>a+b,0)/ds.length,lo=Math.min(...ds),hi=Math.max(...ds),sc=x=>50-Math.max(-48,Math.min(48,x*12));
-    const col=avg>0.02?'var(--red)':(-avg<=TIGHT?'var(--go)':'#b9c62a');
-    return '<div class="dog"><strong>'+esc(n)+'</strong><div class="track"><i></i><b style="left:'+sc(hi)+'%;width:'+Math.max(2,sc(lo)-sc(hi))+'%;background:'+col+'"></b></div><span class="num">'+(avg>0.02?'−':'+')+fmtD(avg)+'</span></div>'}).join('')
+    const avg=ds.reduce((a,b)=>a+b,0)/ds.length,lo=Math.min(...ds),hi=Math.max(...ds),sc=x=>50+Math.max(-48,Math.min(48,x*12));
+    const col=avg<-0.02?'var(--red)':(avg<=TIGHT?'var(--go)':'#b9c62a');
+    return '<div class="dog"><strong>'+esc(n)+'</strong><div class="track"><i></i><b style="left:'+sc(lo)+'%;width:'+Math.max(2,sc(hi)-sc(lo))+'%;background:'+col+'"></b></div><span class="num">'+fmtS(avg)+'</span></div>'}).join('')
     +'<p class="hint">Each bar is that dog\'s range of passes; left of centre is early. The number is the average: − early, + late.</p>';
   $('rows').innerHTML=log.map((e,i)=>{const j=judge(e),d=new Date(e.t);
-    return '<tr><td>'+d.toLocaleDateString([],{day:'numeric',month:'short'})+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</td><td>'+esc(e.dog||'Unnamed')+'</td><td>'+esc(e.leg)+'</td><td class="'+j.cls+'" style="font-weight:600">'+j.word+' '+fmtD(j.d)+'</td><td>'+esc(HOW[e.how]||e.how)+'</td><td><button class="btn" data-del="'+i+'">Delete</button></td></tr>'}).join('')}
+    return '<tr><td>'+d.toLocaleDateString([],{day:'numeric',month:'short'})+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</td><td>'+esc(e.dog||'Unnamed')+'</td><td>'+esc(e.leg)+'</td><td class="'+j.cls+'" style="font-weight:600">'+j.word+' '+fmtS(j.d)+'</td><td>'+esc(HOW[e.how]||e.how)+'</td><td><button class="btn" data-del="'+i+'">Delete</button></td></tr>'}).join('')}
 $('rows').onclick=ev=>{const b=ev.target.closest('[data-del]');if(!b)return;log.splice(+b.dataset.del,1);store.set('log',log);renderLog()};
-$('copy').onclick=async()=>{const txt=log.map(e=>{const j=judge(e);return new Date(e.t).toLocaleString()+'\t'+(e.dog||'Unnamed')+'\t'+e.leg+'\t'+j.word+' '+fmtD(j.d)+'\t'+e.gap.toFixed(3)+' s\t'+(HOW[e.how]||e.how)}).join('\n');
+$('copy').onclick=async()=>{const txt=log.map(e=>{const j=judge(e);return new Date(e.t).toLocaleString()+'\t'+(e.dog||'Unnamed')+'\t'+e.leg+'\t'+j.word+' '+fmtS(j.d)+'\t'+e.gap.toFixed(3)+' s\t'+(HOW[e.how]||e.how)}).join('\n');
   try{await navigator.clipboard.writeText(txt);$('copied').textContent='Copied'}catch(e){$('copied').textContent='Copy is blocked here'}};
 $('clear').onclick=()=>{try{$('dlg').showModal()}catch(e){}};
 $('dlgNo').onclick=()=>$('dlg').close();
@@ -538,7 +585,7 @@ $('slow').value=store.get('slow','4');
 setUnits(units);stepsDone();lineUi();
 
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
-window.__xg={_setPasses:a=>{passes=a.map((res,i)=>({res,e:passEntry(res,LEGS[i]||'Re-run','')}));passes[0].on=true;renderPasses()},pickPasses,scan,solve,getModel,ridges,autoLines,get calib(){return calib}};
+window.__xg={photo,passEntry,judge,setCalib:c=>{calib=c},_setPasses:a=>{passes=a.map((res,i)=>({res,e:passEntry(res,LEGS[i]||'Re-run','')}));passes[0].on=true;renderPasses()},pickPasses,scan,solve,getModel,ridges,autoLines,get calib(){return calib}};
 });
 </script>
 </body>
