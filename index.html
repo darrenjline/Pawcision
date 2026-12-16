@@ -100,6 +100,8 @@ footer{color:var(--mute);font-size:13px}
     </div>
     <div class="row" id="camTools" hidden>
       <div id="zoomBox" hidden style="flex:1;min-width:180px"><label for="zoom">Zoom <span id="zoomVal"></span></label><input id="zoom" type="range" min="1" max="1" step="0.1" value="1"></div>
+      <div id="shutBox" hidden style="flex:1;min-width:180px"><label for="shut">Motion blur</label>
+        <select id="shut"><option value="0">Camera decides</option><option value="20">Less blur (1/500 s)</option><option value="10" selected>Sharp (1/1000 s)</option><option value="5">Sharpest (1/2000 s, needs bright light)</option></select></div>
       <button class="btn" id="camSwitch" hidden>Switch lens</button>
     </div>
     <p class="hint" id="camInfo"></p>
@@ -254,7 +256,7 @@ async function getModel(){if(model)return model;
 // ---------- live camera
 // For each changeover the dog detector finds the moment the outgoing dog's nose crosses the start line, works out
 // where the incoming dog's nose was at that moment, and keeps a photo of that frame with the distance drawn on it.
-const BW=480;
+const BW=720; // frames kept for the photo and the detector
 const bc=document.createElement('canvas'),bx2=bc.getContext('2d',{willReadFrequently:true});
 async function startLive(devId){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('This browser has no camera access. Try Chrome.');return}
@@ -282,13 +284,22 @@ async function startLive(devId){
 let lenses=[],lensI=0;
 async function camControls(){const tr=live.st.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{},set=tr.getSettings?tr.getSettings():{};
   $('camTools').hidden=false;
+  // shutter speed: a short exposure freezes fast dogs. exposureTime is in units of 100 microseconds.
+  const canShut=cap.exposureTime&&cap.exposureMode&&cap.exposureMode.includes('manual');$('shutBox').hidden=!canShut;
+  if(canShut){$('shut').value=String(store.get('shut','10'));applyShutter()}
   if(cap.zoom&&cap.zoom.max>cap.zoom.min){const z=$('zoom');z.min=cap.zoom.min;z.max=cap.zoom.max;z.step=cap.zoom.step||0.1;z.value=cap.zoom.min;try{tr.applyConstraints({advanced:[{zoom:cap.zoom.min}]})}catch(e){}$('zoomVal').textContent=(+z.value).toFixed(1)+'×';$('zoomBox').hidden=false}
   else $('zoomBox').hidden=true;
   try{const all=await navigator.mediaDevices.enumerateDevices();const vids=all.filter(d=>d.kind==='videoinput');
     const bad=store.get('badLens',[]),back=vids.filter(d=>/back|rear|environment/i.test(d.label)&&!/front|user/i.test(d.label)&&!bad.includes(d.deviceId));lenses=back.length?back:vids.filter(d=>d.deviceId===set.deviceId);
     lensI=Math.max(0,lenses.findIndex(d=>d.deviceId===set.deviceId));if(set.facingMode==='user'&&set.deviceId){const bad=store.get('badLens',[]);if(!bad.includes(set.deviceId)){bad.push(set.deviceId);store.set('badLens',bad)}}$('camSwitch').hidden=lenses.length<2;
     $('camSwitch').textContent='Switch lens ('+(lensI+1)+' of '+lenses.length+')'}catch(e){$('camSwitch').hidden=true}
-  try{$('camInfo').textContent='Camera: '+(tr.label||'unknown')+' · zoom '+(cap.zoom?cap.zoom.min+'–'+cap.zoom.max+'×':'not adjustable')+' · '+lenses.length+' back lens'+(lenses.length===1?'':'es')+' available to the browser'}catch(e){}}
+  try{$('camInfo').textContent='Camera: '+(tr.label||'unknown')+' · zoom '+(cap.zoom?cap.zoom.min+'–'+cap.zoom.max+'×':'not adjustable')+' · shutter '+(canShut?'adjustable':'automatic only')+' · '+(set.width||'?')+'×'+(set.height||'?')+' at '+(set.frameRate?Math.round(set.frameRate):'?')+' fps'+' · '+lenses.length+' back lens'+(lenses.length===1?'':'es')+' available to the browser'}catch(e){}}
+async function applyShutter(){if(!live)return;const tr=live.st.getVideoTracks()[0],cap=tr.getCapabilities(),u=+$('shut').value;
+  try{if(!u){await tr.applyConstraints({advanced:[{exposureMode:'continuous'}]});return}
+    const t=Math.max(cap.exposureTime.min,Math.min(cap.exposureTime.max,u)),adv={exposureMode:'manual',exposureTime:t};
+    if(cap.iso)adv.iso=Math.min(cap.iso.max,Math.max(cap.iso.min,800));   // brighten to make up for the short exposure
+    await tr.applyConstraints({advanced:[adv]})}catch(e){say('This camera would not take that setting.')}}
+$('shut').onchange=()=>{store.set('shut',$('shut').value);applyShutter()};
 $('zoom').oninput=async()=>{if(!live)return;const z=+$('zoom').value;$('zoomVal').textContent=z.toFixed(1)+'×';
   try{await live.st.getVideoTracks()[0].applyConstraints({advanced:[{zoom:z}]})}catch(e){}};
 $('zoom').onchange=()=>say('Zoom changed. Check the lines still sit on the start line and 5 ft mark.',true);
@@ -344,11 +355,17 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
     res=solve(frs(),calib,W,H,dt);if(!res.ok||live!==L)return;
     const n=L.race.length+1,leg=LEGS[n-1]||'Re-run',e=passEntry(res,leg);show(e);
-    const fi=near(res.out.tc);await run(fi);L.race.push({img:photo(clip[fi].img,det.get(fi),res,e,n),e,n});
+    // of the frames either side of the crossing, use the least blurred for the photo
+    const c0=near(res.out.tc);let fi=c0,best=-1;
+    for(let i=Math.max(0,c0-1);i<=Math.min(clip.length-1,c0+1);i++){const sh=sharp(clip[i].img);if(sh>best){best=sh;fi=i}}
+    await run(fi);L.race.push({img:photo(clip[fi].img,det.get(fi),res,e,n),e,n});
     say('Pass '+n+' ('+leg+'): '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
     if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
   }catch(err){say((err&&err.message)||'Could not measure that pass.')}
   finally{L.busy--;if(L.ending&&!L.busy)showGallery()}}
+// how sharp a frame is: average strength of fine detail (edges), higher = less blur
+function sharp(img){const {width:w,height:h,data:d}=img,g=(x,y)=>{const i=(y*w+x)*4;return d[i]+d[i+1]+d[i+2]};let sum=0,n=0;
+  for(let y=2;y<h-2;y+=3)for(let x=2;x<w-2;x+=3){const l=4*g(x,y)-g(x-1,y)-g(x+1,y)-g(x,y-1)-g(x,y+1);sum+=l*l;n++}return n?sum/n:0}
 // the frame where the outgoing nose crosses, with the lines, both dogs and the distance drawn on
 function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W;c.height=H;x.putImageData(img,0,0);
   const j=judge(e),col=j.cls==='early'?'#e5372c':j.cls==='tight'?'#1f9d55':'#e2f04a';
@@ -393,7 +410,7 @@ const ro=new ResizeObserver(draw);ro.observe($('stage'));
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 $('uM').onclick=()=>setUnits('m');$('uF').onclick=()=>setUnits('ft');
 setUnits(units);lineUi();
-window.__xg={photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
+window.__xg={sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
 });
 </script>
 </body>
