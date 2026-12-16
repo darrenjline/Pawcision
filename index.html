@@ -98,6 +98,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
         <select id="shut"><option value="0">Camera decides</option><option value="20">Less blur (1/500 s)</option><option value="10" selected>Sharp (1/1000 s)</option><option value="5">Sharpest (1/2000 s, needs bright light)</option></select></div>
       <button class="btn" id="camSwitch" hidden>Switch lens</button>
     </div>
+    <p class="hint" id="shutHint" hidden>Sharper photos need more light. In dim light or indoors, the picture will look darker.</p>
     <p class="hint" id="camInfo"></p>
     <div id="gallery" hidden>
       <h2 id="galTitle">Race results</h2>
@@ -279,7 +280,7 @@ let lenses=[],lensI=0;
 async function camControls(){const tr=live.st.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{},set=tr.getSettings?tr.getSettings():{};
   $('camTools').hidden=false;
   // shutter speed: a short exposure freezes fast dogs. exposureTime is in units of 100 microseconds.
-  const canShut=cap.exposureTime&&cap.exposureMode&&cap.exposureMode.includes('manual');$('shutBox').hidden=!canShut;
+  const canShut=cap.exposureTime&&cap.exposureMode&&cap.exposureMode.includes('manual');$('shutBox').hidden=!canShut;$('shutHint').hidden=!canShut;
   if(canShut){$('shut').value=String(store.get('shut','10'));applyShutter()}
   // always start at the widest view; only phones that can go wider than 1x get a slider, and it only zooms out
   if(cap.zoom)try{tr.applyConstraints({advanced:[{zoom:cap.zoom.min}]})}catch(e){}
@@ -307,7 +308,7 @@ $('camSwitch').onclick=async()=>{if(!live||live.racing||lenses.length<2)return;c
     say('That lens was the front camera, so it has been removed. This phone only gives the browser one back camera.',true);return}
   say('Switched lens. Check the lines still sit on the start line and 5 ft mark.',true)};
 function stopLive(){if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());live=null;v.srcObject=null;
-  $('startRow').hidden=false;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('startHint').hidden=false}
+  $('startRow').hidden=false;$('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('shutHint').hidden=true;$('startHint').hidden=false}
 $('liveBtn').onclick=()=>startLive();
 // During a race: keep the last 1.5 s of frames in memory only (nothing is saved as video) and watch a strip
 // either side of the start line. When both strips have something in them at once, a changeover may be happening,
