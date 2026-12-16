@@ -2,6 +2,10 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.10.4 (16 Dec 2026, 22:25)
+- The **RUN-BACK** and **BOXES** labels now sit in the top corners of the camera view and swap sides automatically to match where the 5 ft line is. They turn red if the lines need fixing.
+- The "Start line" and "5 ft line" names moved to the bottom of each line, so they don't cover the corner labels.
+
 ## 0.10.3 (16 Dec 2026, 22:15)
 - Passes are simply numbered (Pass 1, 2, 3, 4, 5…) instead of "Dog 1 → 2" labels, because a faulted dog's re-run adds extra crossovers. There's no limit on how many crossovers a race can have: the app keeps capturing until End race.
 

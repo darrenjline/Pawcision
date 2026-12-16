@@ -117,7 +117,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.3</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.4</p>
 </main>
 
 
@@ -436,14 +436,13 @@ function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=d
   const vline=(l,col,lab)=>{const x0=xAt(l,0)*OW,x1=xAt(l,1)*OW;cx.strokeStyle=col;cx.lineWidth=3*dpr;cx.beginPath();cx.moveTo(x0,0);cx.lineTo(x1,OH);cx.stroke();
     cx.fillStyle=col;l.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()});
     const mx=(l[0].x+l[1].x)/2*OW,my=(l[0].y+l[1].y)/2*OH;cx.lineWidth=4*dpr;cx.beginPath();cx.arc(mx,my,13*dpr,0,7);cx.stroke();
-    const tw=cx.measureText(lab).width,tx=Math.min(OW-tw-6*dpr,Math.max(6*dpr,x0-tw/2));cx.fillStyle='#000a';cx.fillRect(tx-4*dpr,6*dpr,tw+8*dpr,20*dpr);cx.fillStyle=col;cx.fillText(lab,tx,21*dpr)};
+    const tw=cx.measureText(lab).width,tx=Math.min(OW-tw-6*dpr,Math.max(6*dpr,x1-tw/2));cx.fillStyle='#000a';cx.fillRect(tx-4*dpr,OH-26*dpr,tw+8*dpr,20*dpr);cx.fillStyle=col;cx.fillText(lab,tx,OH-11*dpr)};
   if(calib){vline(calib.s,'#ffcc70','Start line');if(calib.f)vline(calib.f,'#ffffff',Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')}
-  // name each side, so a 5 ft line dragged onto the course side is easy to spot
-  if(calib&&calib.f){const ym=.82,sx=xAt(calib.s,ym)*OW,fx=xAt(calib.f,ym)*OW,dir=Math.sign(fx-sx)||1,bad=linesBad();
-    const tag=(t,x,col)=>{cx.font='700 '+(12*dpr)+'px system-ui,sans-serif';const tw=cx.measureText(t).width,tx=Math.min(OW-tw-8*dpr,Math.max(8*dpr,x-tw/2)),ty=ym*OH;
-      cx.fillStyle='#0b1019cc';cx.fillRect(tx-5*dpr,ty-13*dpr,tw+10*dpr,19*dpr);cx.fillStyle=col;cx.fillText(t,tx,ty+1*dpr)};
-    tag(dir>0?'RUN-BACK →':'← RUN-BACK',(sx+fx)/2,bad?'#ff596b':'#91a0b5');
-    tag(dir>0?'← COURSE (boxes)':'COURSE (boxes) →',dir>0?sx/2:(sx+OW)/2,bad?'#ff596b':'#91a0b5');
+  // name each side in the top corners; they swap over when the 5 ft line is on the other side of the start line
+  if(calib&&calib.f){const dir=Math.sign(xAt(calib.f,.5)-xAt(calib.s,.5))||1,col=linesBad()?'#ff596b':'#eef3fa';
+    const tag=(t,right)=>{cx.font='700 '+(12*dpr)+'px system-ui,sans-serif';const tw=cx.measureText(t).width,pad=6*dpr,tx=right?OW-tw-pad*2:pad*2,ty=8*dpr;
+      cx.fillStyle='#0b1019d9';cx.fillRect(tx-pad,ty,tw+pad*2,20*dpr);cx.fillStyle=col;cx.textBaseline='middle';cx.fillText(t,tx,ty+10*dpr);cx.textBaseline='alphabetic'};
+    tag(dir>0?'RUN-BACK →':'← RUN-BACK',dir>0);tag(dir>0?'← BOXES':'BOXES →',dir<0);
     cx.font=(14*dpr)+'px system-ui,sans-serif'}
   if(pick){cx.fillStyle=pick.which==='s'?'#ffcc70':'#fff';pick.pts.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()})}
   cx.lineWidth=3*dpr;
