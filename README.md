@@ -28,11 +28,12 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 
 1. **Set up the phone.** Stand side-on to the start line, hold or mount the phone still, and open the app. The camera starts by itself.
 2. **Check the lines.** The yellow line is the start line (the app tries to find it on its own). The white line is the 5 ft line inside the run-back area. Drag each line's ends to match the markings on the floor; perspective means they are often slightly slanted. Drag the middle circle to move a whole line. The app remembers both lines for next time. The labels **RUN-BACK** and **BOXES** in the top corners show which side the app thinks is which, and swap over automatically when the 5 ft line is on the other side. The 5 ft line's side is always taken as the run-back, and that's how the app tells the incoming dog from the outgoing one, so make sure the labels match the lane. The 5 ft line can be on either side, depending on which lane you're racing in.
-3. **Photo sharpness.** On phones that allow it, pick a faster setting so fast dogs aren't blurred. Sharper photos need more light, so indoors they will look darker.
-4. **Start race.** Press it just before the first dog goes. Each changeover is spotted and measured automatically.
-5. **End race.** The race results appear: swipe left and right through one photo per pass.
-6. **Save images** saves all the race photos (with distances) to the phone. On Android they go to Downloads, which shows in the Gallery app as a "Downloads" album.
-7. **New race** goes back to the camera, ready for the next heat.
+3. **Lock the lines.** Once both lines are in place, press **Lock start line** and **Lock 5 ft line**. Locked lines lose their handles, so they can't be knocked by accident, and they follow the floor if the phone moves a little. Press Unlock to adjust a line again. Locking works best when the picture has some detail in it (floor markings, mats, barriers). Big movements, or turning the phone, mean checking and locking the lines again.
+4. **Photo sharpness.** On phones that allow it, pick a faster setting so fast dogs aren't blurred. Sharper photos need more light, so indoors they will look darker.
+5. **Start race.** Press it just before the first dog goes. Each changeover is spotted and measured automatically.
+6. **End race.** The race results appear: swipe left and right through one photo per pass.
+7. **Save images** saves all the race photos (with distances) to the phone. On Android they go to Downloads, which shows in the Gallery app as a "Downloads" album.
+8. **New race** goes back to the camera, ready for the next heat.
 
 ## Good to know
 

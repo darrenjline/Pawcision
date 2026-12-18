@@ -37,6 +37,8 @@ input,select{width:100%;font:16px system-ui,sans-serif;min-height:44px;padding:6
 .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
 [hidden]{display:none!important}
 #camTools{align-items:flex-end}
+.lockb{flex:1 1 40%}
+.lockb.on{border-color:var(--amber);color:var(--amber)}
 #zoomBox input{display:block;height:44px;min-height:44px;margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .btn{border:1px solid var(--btnedge);background:var(--btn);color:#e6edf6;border-radius:8px;min-height:44px;padding:0 14px;font:600 15px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
@@ -91,6 +93,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="hint" id="liveState">Press Start race just before the first dog goes. Each changeover is measured automatically.</p>
     </div>
     <div class="row" id="lineTools" hidden>
+      <button class="btn lockb" id="lockS">Lock start line</button>
+      <button class="btn lockb" id="lockF">Lock 5 ft line</button>
       <button class="btn" data-fs hidden>Full screen</button>
     </div>
     <div class="row" id="camTools" hidden>
@@ -117,7 +121,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.10.4</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.11.0</p>
 </main>
 
 
@@ -152,6 +156,43 @@ function passEntry(res,leg){const e={leg,gap:res.gapV,note:res.est?'estimated, d
 
 const v=$('vid'),ov=$('ov'),cx=ov.getContext('2d');
 let live=null,drag=null;
+// Locked lines stay on the floor markings if the phone moves a little. When a line is locked, the app keeps a small
+// grey copy of the picture and picks up to 16 well-textured spots in it. A few times a second it finds where those
+// spots have moved to (best match within a small search area) and takes the middle value of all their shifts, so a
+// dog running across some of the spots doesn't drag the lines. Locked lines are moved by that shift.
+const locks={s:null,f:null},TK={ref:null,pts:[],off:{x:0,y:0},w:160,h:0,last:0,vw:0,vh:0},tkc=document.createElement('canvas'),tkx=tkc.getContext('2d',{willReadFrequently:true});
+function tkGray(){const w=TK.w,h=TK.h;if(tkc.width!==w||tkc.height!==h){tkc.width=w;tkc.height=h}tkx.drawImage(v,0,0,w,h);const d=tkx.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++)g[i]=(77*d[i*4]+151*d[i*4+1]+28*d[i*4+2])>>8;return g}
+function tkStart(){const W=v.videoWidth,H=v.videoHeight;TK.h=Math.round(TK.w*H/W);TK.vw=W;TK.vh=H;TK.off={x:0,y:0};const g=tkGray(),w=TK.w,h=TK.h,P=12,M=10;TK.ref=g;
+  const cand=[],gx=8,gy=5;for(let cy=0;cy<gy;cy++)for(let cxl=0;cxl<gx;cxl++){let best=null;
+    for(let y=M+Math.floor(cy*(h-2*M-P)/gy);y<M+Math.floor((cy+1)*(h-2*M-P)/gy);y+=2)for(let x=M+Math.floor(cxl*(w-2*M-P)/gx);x<M+Math.floor((cxl+1)*(w-2*M-P)/gx);x+=2){
+      let e=0;for(let j=0;j<P;j++)for(let i=0;i<P;i++){const k=(y+j)*w+x+i;e+=Math.abs(g[k]-g[k+1])+Math.abs(g[k]-g[k+w])}if(!best||e>best.e)best={x,y,e}}
+    if(best)cand.push(best)}
+  cand.sort((a,b)=>b.e-a.e);TK.pts=cand.filter(c=>c.e>12*12*6).slice(0,16)}
+function tkStep(){const g=tkGray(),w=TK.w,h=TK.h,P=12,R=8,ref=TK.ref,ox=Math.round(TK.off.x),oy=Math.round(TK.off.y),dx=[],dy=[];
+  for(const p of TK.pts){let best=1e9,bx=0,by=0;
+    for(let sy=oy-R;sy<=oy+R;sy++)for(let sx=ox-R;sx<=ox+R;sx++){const X=p.x+sx,Y=p.y+sy;if(X<0||Y<0||X+P>w||Y+P>h)continue;let sad=0;
+      for(let j=0;j<P&&sad<best;j++){const a=(p.y+j)*w+p.x,b=(Y+j)*w+X;for(let i=0;i<P;i++)sad+=Math.abs(ref[a+i]-g[b+i])}
+      if(sad<best){best=sad;bx=sx;by=sy}}
+    if(best<P*P*28){
+      // refine to a fraction of a pixel from the match quality either side of the best spot
+      const S=(sx,sy)=>{const X=p.x+sx,Y=p.y+sy;if(X<0||Y<0||X+P>w||Y+P>h)return null;let v2=0;for(let j=0;j<P;j++){const a=(p.y+j)*w+p.x,b=(Y+j)*w+X;for(let i=0;i<P;i++)v2+=Math.abs(ref[a+i]-g[b+i])}return v2};
+      const sub=(m,c,q)=>{if(m==null||q==null)return 0;const d=m-2*c+q;return d>0?Math.max(-.5,Math.min(.5,(m-q)/(2*d))):0};
+      dx.push(bx+sub(S(bx-1,by),best,S(bx+1,by)));dy.push(by+sub(S(bx,by-1),best,S(bx,by+1)))}}
+  if(dx.length<3)return false;const med=a=>a.slice().sort((p,q)=>p-q)[a.length>>1],mx=med(dx),my=med(dy);
+  const agree=dx.filter((x,i)=>Math.abs(x-mx)<=1&&Math.abs(dy[i]-my)<=1).length;if(agree<Math.max(3,dx.length*.4))return false;
+  const ok=dx.map((x,i)=>i).filter(i=>Math.abs(dx[i]-mx)<=1&&Math.abs(dy[i]-my)<=1),ax=ok.reduce((t,i)=>t+dx[i],0)/ok.length,ay=ok.reduce((t,i)=>t+dy[i],0)/ok.length;
+  const moved=Math.abs(ax-TK.off.x)>0.15||Math.abs(ay-TK.off.y)>0.15;if(moved)TK.off={x:ax,y:ay};return moved}
+function applyLocks(){for(const k of ['s','f']){const L=locks[k];if(!L)continue;const ddx=(TK.off.x-L.off0.x)/TK.w,ddy=(TK.off.y-L.off0.y)/TK.h;
+  calib[k]=L.base.map(p=>({x:p.x+ddx,y:p.y+ddy}))}}
+function lockUi(){$('lockS').textContent=locks.s?'Unlock start line':'Lock start line';$('lockS').classList.toggle('on',!!locks.s);
+  $('lockF').textContent=locks.f?'Unlock 5 ft line':'Lock 5 ft line';$('lockF').classList.toggle('on',!!locks.f);$('lockF').hidden=!(calib&&calib.f)}
+function toggleLock(k){if(!calib||!calib[k]||!v.videoWidth)return;
+  if(locks[k]){locks[k]=null;if(!locks.s&&!locks.f)TK.ref=null;saveLines();lockUi();return}
+  if(!TK.ref){tkStart();if(TK.pts.length<4){TK.ref=null;say('There isn\'t enough detail in the picture to lock onto. The line stays where it is.');return}}
+  locks[k]={base:calib[k].map(p=>({...p})),off0:{...TK.off}};lockUi();draw();
+  say((k==='s'?'Start line':'5 ft line')+' locked. It will follow the floor if the phone moves a little.',true)}
+function unlockAll(){locks.s=locks.f=null;TK.ref=null;lockUi()}
 function say(t,go){$('say').hidden=!t;$('say').textContent=t||'';$('say').className='callout'+(go?' go':'')}
 function stepsDone(){}
 // size the picture to the camera; runs again when the phone is turned and the camera swaps width and height
@@ -172,7 +213,7 @@ function linesBad(){if(!calib||!calib.f)return '';const d0=xAt(calib.f,0)-xAt(ca
   if(Math.min(Math.abs(d0),Math.abs(d1))<0.03)return 'The white 5 ft line is too close to the start line. Drag it onto the 5 ft mark in the run-back area.';return ''}
 let warned='';function lineWarn(){const w=linesBad();
   if(w){say(w);warned=w}else if(warned){warned='';say('Lines look good.',true)}}
-function lineUi(){}
+function lineUi(){if(typeof lockUi==='function'&&$('lockS'))lockUi()}
 // the 5 ft line starts a little way into the run-back side of the start line; it is then dragged onto the mark
 function defaultMark(s){const mx=(s[0].x+s[1].x)/2,d=mx<0.5?0.28:-0.28;return s.map(p=>({x:Math.min(.97,Math.max(.03,p.x+d)),y:p.y}))}
 // look for bright painted or taped stripes running top to bottom; strongest is taken as the start line
@@ -191,7 +232,7 @@ let pick=null;
 function startPick(which){pick={which,pts:[]};say(which==='s'?'Tap the far end of the start line, then the near end.':'Tap one end of the 5 ft line, then the other end.',true);draw()}
 const evPt=ev=>{const r=ov.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height))}};
 // handles: each end, and the middle (moves the whole line)
-function handles(){const h=[];if(!calib)return h;for(const k of ['s','f']){const l=calib[k];if(!l)continue;
+function handles(){const h=[];if(!calib)return h;for(const k of ['s','f']){const l=calib[k];if(!l||locks[k])continue;
   h.push({k,i:0,p:l[0]},{k,i:1,p:l[1]},{k,i:'m',p:{x:(l[0].x+l[1].x)/2,y:(l[0].y+l[1].y)/2}})}return h}
 ov.addEventListener('pointerdown',ev=>{if(!calib)return;const p=evPt(ev),r=ov.getBoundingClientRect();
   if(pick){pick.pts.push(p);if(pick.pts.length===2){const [a,b]=pick.pts.sort((u,w)=>u.y-w.y);calib[pick.which]=[a,b];
@@ -282,7 +323,7 @@ async function startLive(devId){
   try{
     if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());
     live={st,buf:[],racing:false,busy:0,race:[],bg:null,n:0,base:{a:0,b:0}};
-    v.srcObject=st;await v.play();camControls();
+    unlockAll();v.srcObject=st;await v.play();camControls();
     $('startRow').hidden=true;$('liveBox').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;
     say(calib?'Check the yellow line sits on the start line and the white line on the 5 ft marker.':'Finding the start line…',true);
     getModel().then(()=>{if(live&&!live.racing&&!devId)say('Ready. Press Start race just before the first dog goes.',true)}).catch(e=>say(e.message));
@@ -333,6 +374,8 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   if(!calib.f){calib.f=defaultMark(calib.s);saveLines()}
   const L=live,t=performance.now()/1000,bh=Math.round(BW*H/W);
   if(bc.width!==BW||bc.height!==bh){bc.width=BW;bc.height=bh;L.buf=[];L.bg=null}
+  if(TK.ref){if(TK.vw!==W||TK.vh!==H){unlockAll();say('The camera view changed, so the lines were unlocked. Check them and lock them again.')}
+    else if(t-TK.last>0.08){TK.last=t;if(tkStep()){applyLocks();draw();L.bg=null}}}
   if(!L.racing)return;
   bx2.drawImage(v,0,0,BW,bh);
   const img=bx2.getImageData(0,0,BW,bh);L.buf.push({t,img});while(L.buf.length&&L.buf[0].t<t-1.5)L.buf.shift();
@@ -353,7 +396,7 @@ raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
   if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
-    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('resBox').hidden=true;say('');
+    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.'}
   else endRace()};
 async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
@@ -426,18 +469,18 @@ function saveShot(p){const a=document.createElement('a');a.href=p.img;a.download
 $('gSaveAll').onclick=async()=>{const r=lastRace||[];for(const p of r){saveShot(p);await new Promise(t=>setTimeout(t,400))}say('Saved '+r.length+(r.length===1?' photo':' photos')+' to Downloads. Open Gallery and look in the Downloads album.',true)};
 $('shots').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')slide(-1);if(e.key==='ArrowRight')slide(1)});
 $('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
-  live.race=[];live.buf=[];$('gallery').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('camTools').hidden=false;$('resBox').hidden=true;fitStage();
+  live.race=[];live.buf=[];$('gallery').hidden=true;$('lockS').hidden=false;lockUi();$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('camTools').hidden=false;$('resBox').hidden=true;fitStage();
   $('liveState').textContent='Press Start race just before the first dog goes.';say('')};
 
 function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=devicePixelRatio||1;
   if(ov.width!==Math.round(r.width*dpr)){ov.width=Math.round(r.width*dpr);ov.height=Math.round(r.height*dpr)}
   const W=v.videoWidth,H=v.videoHeight,k=ov.width/W;cx.clearRect(0,0,ov.width,ov.height);cx.lineWidth=3*dpr;cx.font=(14*dpr)+'px system-ui,sans-serif';
   const OW=ov.width,OH=ov.height;
-  const vline=(l,col,lab)=>{const x0=xAt(l,0)*OW,x1=xAt(l,1)*OW;cx.strokeStyle=col;cx.lineWidth=3*dpr;cx.beginPath();cx.moveTo(x0,0);cx.lineTo(x1,OH);cx.stroke();
-    cx.fillStyle=col;l.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()});
-    const mx=(l[0].x+l[1].x)/2*OW,my=(l[0].y+l[1].y)/2*OH;cx.lineWidth=4*dpr;cx.beginPath();cx.arc(mx,my,13*dpr,0,7);cx.stroke();
+  const vline=(l,col,lab,locked)=>{const x0=xAt(l,0)*OW,x1=xAt(l,1)*OW;cx.strokeStyle=col;cx.lineWidth=3*dpr;cx.beginPath();cx.moveTo(x0,0);cx.lineTo(x1,OH);cx.stroke();
+    if(!locked){cx.fillStyle=col;l.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()});
+    const mx=(l[0].x+l[1].x)/2*OW,my=(l[0].y+l[1].y)/2*OH;cx.lineWidth=4*dpr;cx.beginPath();cx.arc(mx,my,13*dpr,0,7);cx.stroke()}
     const tw=cx.measureText(lab).width,tx=Math.min(OW-tw-6*dpr,Math.max(6*dpr,x1-tw/2));cx.fillStyle='#000a';cx.fillRect(tx-4*dpr,OH-26*dpr,tw+8*dpr,20*dpr);cx.fillStyle=col;cx.fillText(lab,tx,OH-11*dpr)};
-  if(calib){vline(calib.s,'#ffcc70','Start line');if(calib.f)vline(calib.f,'#ffffff',Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')}
+  if(calib){vline(calib.s,'#ffcc70',locks.s?'Start line 🔒':'Start line',!!locks.s);if(calib.f)vline(calib.f,'#ffffff',(Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')+(locks.f?' 🔒':''),!!locks.f)}
   // name each side in the top corners; they swap over when the 5 ft line is on the other side of the start line
   if(calib&&calib.f){const dir=Math.sign(xAt(calib.f,.5)-xAt(calib.s,.5))||1,col=linesBad()?'#ff596b':'#eef3fa';
     const tag=(t,right)=>{cx.font='700 '+(12*dpr)+'px system-ui,sans-serif';const tw=cx.measureText(t).width,pad=6*dpr,tx=right?OW-tw-pad*2:pad*2,ty=8*dpr;
@@ -456,6 +499,7 @@ const ro=new ResizeObserver(draw);ro.observe($('stage'));
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 $('uM').onclick=()=>setUnits('m');$('uF').onclick=()=>setUnits('ft');
 setUnits(units);lineUi();
+$('lockS').onclick=()=>toggleLock('s');$('lockF').onclick=()=>toggleLock('f');lockUi();
 // the camera starts by itself; the button only appears if it fails (permission refused, camera busy)
 startLive();
 window.__xg={setModel:m=>{model=m},analyseClip,get live(){return live},fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};

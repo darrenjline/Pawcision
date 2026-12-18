@@ -2,6 +2,11 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.11.0 (18 Dec 2026)
+- New **Lock start line** and **Lock 5 ft line** buttons. When a line is locked its drag handles disappear and the button changes to Unlock. Press Unlock to get the handles back.
+- Locked lines stay on the floor markings if the phone moves a little. The app remembers detailed spots in the picture at the moment of locking, finds where they've moved to several times a second, and shifts the locked lines by the same amount. Dogs running across some of the spots don't throw it off.
+- Lines are unlocked automatically if the camera view changes (phone turned, or lens switched), with a message asking you to check and lock them again.
+
 ## 0.10.4 (16 Dec 2026, 22:25)
 - The **RUN-BACK** and **BOXES** labels now sit in the top corners of the camera view and swap sides automatically to match where the 5 ft line is. They turn red if the lines need fixing.
 - The "Start line" and "5 ft line" names moved to the bottom of each line, so they don't cover the corner labels.
