@@ -129,7 +129,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.8</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.9</p>
 </main>
 
 
@@ -558,7 +558,7 @@ function motionSolve(hist){if(hist.length<4)return {ok:false,why:'Too few frames
 async function analyseMotion(at,clip){const L=live;if(!L)return;
   try{const hist=L.hist.filter(h=>h.t>=at-0.8&&h.t<=at+0.6),res=motionSolve(hist);
     if(L.file){dlog('  movement: '+hist.length+' frames, '+(res.nOut||0)+' outgoing and '+(res.nInc||0)+' incoming front sightings');
-      dlog(res.ok?('  outgoing nose at the line '+res.tOut.toFixed(3)+' s'+(res.hidden?' (behind the post, worked out)':'')+', incoming nose '+(res.dInc>=0?'still ':'already over by ')+Math.abs(res.dInc).toFixed(2)+' m'+(res.dInc>=0?' from the line':'')):('  '+res.why));
+      dlog(res.ok?('  outgoing nose at the line '+res.tOut.toFixed(3)+' s'+(res.hidden?' (behind the post, worked out)':'')+', incoming nose '+(res.dInc>=0?'still ':'already over by ')+fmtD(res.dInc)+(res.dInc>=0?' from the line':'')):('  '+res.why));
       if(window.__dbg)window.__dbg.push({oP:res.outPt,iP:res.incPt,O:(res.O||[]).map(p=>[+p.t.toFixed(3),+p.d.toFixed(2)]),I:(res.I||[]).map(p=>[+p.t.toFixed(3),+p.d.toFixed(2)])})}
     if(!res.ok||live!==L)return;
     const n=L.race.length+1,leg=PASS(n),e={leg,gap:res.tInc!=null?res.tOut-res.tInc:0,note:res.hidden?'outgoing dog hidden at the line':'',late:res.dInc};show(e);

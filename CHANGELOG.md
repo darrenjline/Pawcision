@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.14.9 (20 Dec 2026)
+- The diagnostic log now writes distances the same way as everywhere else (your m/ft choice, no space: 11in, 3½ft, 0.32m).
+
 ## 0.14.8 (20 Dec 2026)
 - No space before the unit anywhere: **+3½ft**, **+0.32m**, **+11in**.
 
