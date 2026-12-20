@@ -129,7 +129,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.2</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.3</p>
 </main>
 
 
@@ -562,7 +562,9 @@ async function analyseMotion(at,clip){const L=live;if(!L)return;
     dlog('  RECORDED '+leg+': '+judge(e).word+' '+fmtS(judge(e).d));say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
     if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
   }catch(err){say((err&&err.message)||'Could not measure that pass.')}
-  finally{clip.forEach(f=>{f.keep=false;if(f.cv&&L.pool&&L.pool.length<120)L.pool.push(f.cv)})}}
+  // done with these frames: let them be recycled once they drop out of the 1.5 s buffer, not before (recycling a
+  // picture that was still in the buffer put the wrong moment in a later pass's photo)
+  finally{clip.forEach(f=>{f.keep=false;if(f.cv&&!L.buf.includes(f)&&L.pool&&L.pool.length<120)L.pool.push(f.cv)})}}
 // the photo: lines, plus a solid upright at each dog's nose (red: outgoing, amber: incoming) at the moment of the cross
 function photoM(img,res,e){const W=img.width,H=img.height,sx=W/res.W2,sy=H/res.H2,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W;c.height=H;x.putImageData(img,0,0);
   const j=judge(e),col=j.cls==='early'?'#ff596b':j.cls==='tight'?'#3be5a2':'#ffcc70';

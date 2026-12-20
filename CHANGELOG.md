@@ -2,6 +2,10 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.14.3 (20 Dec 2026)
+- **Fixed: photo from the wrong moment.** After a pass was measured, its frames were handed back for reuse while some were still in the 1.5 s memory, so a later pass could show a picture from a different moment (Daz's 22161 pass 2: markers where no dog was). The measurement itself wasn't affected: on that pass the outgoing dog reached the line with the incoming nose about 2½ ft back, which matches the video.
+- Checked 22161's two unrecorded moments (about 15 s and 20 s): each has one dog running home with no incoming dog in the picture, so nothing is recorded, as intended.
+
 ## 0.14.2 (20 Dec 2026)
 - **About twice as many frames a second.** Each frame of the video (often 4K) is now shrunk only once, and the small copies used for movement come from that, instead of shrinking the full 4K picture three times. On the test machine this went from about 24 to about 45 frames a second at normal speed, and clips 22138 and 22139 now give the same +0.35 m at normal speed as with every frame.
 
