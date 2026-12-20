@@ -128,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.0</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.1</p>
 </main>
 
 
@@ -281,7 +281,7 @@ function solve(frames,c,W,H,step=STEP){
     const before=pts.filter(p=>p.s<=0).slice(-6), after=pts.filter(p=>p.s>0).slice(0,6);
     const use=before.length>=3?before:after.length>=3?after:null;if(!use)return null;
     const f=fit(use);if(f.k<=0)return null;const tc=use[0].t+(0-f.at(use[0].t))/f.k;
-    const edge=before.length>=3?before[before.length-1].t:after[0].t;if(Math.abs(tc-edge)>8*step)return null;
+    const edge=before.length>=3?before[before.length-1].t:after[0].t;if(Math.abs(tc-edge)>Math.max(8*step,0.3))return null; // at most 0.3 s of extending (high frame rate video made 8 frames far too short)
     return {tc,pts,est:true}}
   const cand=role=>{const dir=role==='in'?g.course:-g.course; // incoming: from the run-back out towards the boxes; outgoing: coming home
     return tracks.filter(t=>t.pts.length>=3&&(t.pts[t.pts.length-1].cx-t.pts[0].cx)*dir>W*0.03)
@@ -298,6 +298,14 @@ function solve(frames,c,W,H,step=STEP){
   const yp=inc.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],yRef=yp?yp.cy:H/2;
   return {ok:true,tracks,g,inc,out,yRef,ppm:g.ppmAt(yRef),latePx:-f.at(out.tc),gapV:out.tc-inc.tc,est:inc.est||out.est,speedPx:f.k}}
 
+// A running dog is motion-blurred, and the detector often names it a cat, bear, bird, horse or sheep instead of a dog
+// (seen on Daz's first real race clip: the dogs were found in most frames, but only a few times as "dog").
+// So any animal counts. People are left out, as handlers stand near the line. Overlapping boxes for the same dog
+// under different names are merged, keeping the most confident one.
+const ANIMALS=new Set(['dog','cat','bear','bird','horse','sheep','cow','teddy bear','zebra','giraffe','elephant']);
+function dogBoxes(d){const k=[];d.filter(x=>ANIMALS.has(x.class)).sort((a,b)=>b.score-a.score).forEach(x=>{
+  const iou=(a,b)=>{const x1=Math.max(a[0],b[0]),y1=Math.max(a[1],b[1]),x2=Math.min(a[0]+a[2],b[0]+b[2]),y2=Math.min(a[1]+a[3],b[1]+b[3]),i=Math.max(0,x2-x1)*Math.max(0,y2-y1);return i/(a[2]*a[3]+b[2]*b[3]-i)};
+  if(k.every(y=>iou(x.bbox,y)<0.4))k.push(x.bbox)});return k}
 let model=null;
 async function getModel(){if(model)return model;
   if(!window.cocoSsd||!window.tf)throw new Error('The detector did not load. Check your connection and reload.');
@@ -426,10 +434,12 @@ raceBtn.onclick=()=>{if(!live)return;
 async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
   try{const m=await getModel(),W=clip[0].img.width,H=clip[0].img.height;
     const dt=(clip[clip.length-1].t-clip[0].t)/(clip.length-1),k=Math.max(1,Math.round(0.05/dt));
-    const det=new Map(),run=async i=>{if(det.has(i))return;const d=await m.detect(clip[i].img,10,0.25);det.set(i,d.filter(x=>x.class==='dog').map(x=>x.bbox))};
+    const det=new Map(),run=async i=>{if(det.has(i))return;det.set(i,dogBoxes(await m.detect(clip[i].img,10,0.2)))};
     const frs=()=>[...det.keys()].sort((a,b)=>a-b).map(i=>({t:clip[i].t,i,boxes:det.get(i)}));
     for(let i=0;i<clip.length;i+=k)await run(i);                                   // quick look, about 20 frames a second
     let res=solve(frs(),calib,W,H,k*dt);
+    // quick look didn't follow both dogs: blurred dogs are often missed in a frame or two, so check every frame before giving up
+    if(!res.ok){for(let i=0;i<clip.length;i++)await run(i);res=solve(frs(),calib,W,H,dt);if(L.file)dlog('  every frame checked: '+(res.ok?'both dogs followed':'still not both dogs'))}
     if(L.file){const fr=frs(),seen=fr.filter(f=>f.boxes.length).length,mx=Math.max(0,...fr.map(f=>f.boxes.length));
       dlog('  clip '+clip[0].t.toFixed(2)+'–'+clip[clip.length-1].t.toFixed(2)+' s: dogs found in '+seen+' of '+fr.length+' frames (most at once: '+mx+'); '+res.tracks.length+' dog tracks');
       dlog('  '+(res.ok?'both dogs followed to the line':(res.why||'no result')+(res.lone?(res.lone.inc?' [incoming dog crossed alone]':'')+(res.lone.out?' [outgoing dog crossed alone]':''):'')))}
@@ -454,7 +464,9 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     L.pendingGo=null;L.pendingHome=null;
     const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
     for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
-    res=solve(frs(),calib,W,H,dt);if(!res.ok||live!==L)return;
+    res=solve(frs(),calib,W,H,dt);
+    if(L.file){const fr=frs();dlog('  closer look: dogs found in '+fr.filter(f=>f.boxes.length).length+' of '+fr.length+' frames; '+(res.ok?'both dogs followed to the line':(res.why||'no result')))}
+    if(!res.ok||live!==L)return;
     const n=L.race.length+1,leg=PASS(n),e=passEntry(res,leg);show(e);
     // of the frames either side of the crossing, use the least blurred for the photo
     const c0=near(res.out.tc);let fi=c0,best=-1;
@@ -529,7 +541,7 @@ setUnits(units);lineUi();
 $('lockS').onclick=()=>toggleLock('s');$('lockF').onclick=()=>toggleLock('f');lockUi();
 // the camera starts by itself; the button only appears if it fails (permission refused, camera busy)
 startLive();
-window.__xg={setModel:m=>{model=m},analyseClip,get live(){return live},fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
+window.__xg={dogBoxes,setModel:m=>{model=m},analyseClip,get live(){return live},fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
 });
 </script>
 </body>

@@ -2,6 +2,13 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.12.1 (20 Dec 2026)
+Fixes from Daz's first real race clip, which recorded no crossovers:
+- **The main cause:** the dog detector was finding the dogs, but because they're blurred at full speed it often called them a cat, bear or bird, and the app only accepted "dog". Any animal now counts (people still don't, so handlers are ignored). Overlapping boxes for the same dog are merged.
+- When the quick look doesn't follow both dogs, the app now checks every frame before giving up.
+- Tracking gave up too soon on high frame rate video. A dog's path can now be extended up to 0.3 seconds to the line, measured in time rather than frames.
+- The test log also shows the result of the closer look.
+
 ## 0.12.0 (20 Dec 2026), temporary diagnostics
 - New **Test with a video** button (temporary, for finding out why real crossovers were missed). Pick a saved video, set the lines on its first frame, and press Start race. The video plays through exactly the same steps as the live camera, at normal, half or quarter speed. Race results and photos work as usual, and End race happens by itself when the video finishes.
 - A log under the video shows what the app saw: how much movement there was at the line each second, when it checked for dogs, how many dogs the detector found, and whether a crossover was recorded or why not.
