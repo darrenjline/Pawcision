@@ -2,6 +2,13 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.13.4 (20 Dec 2026)
+- **Safer frame grab.** In 0.13.2 frames were grabbed a new way to save time. On Daz's phone that seems to have produced pictures the dog finder couldn't use (clip 22170: dogs found in 0 of 30 frames). Frames are now copied the same tried way as before, but each into its own small picture, which is still cheaper than before.
+- **Photo moment:** the photo is the first frame taken after the outgoing dog's nose crosses, so its nose is just over the line rather than just short of it.
+- **Fence on the photo:** a short solid yellow upright is drawn at each dog, from the start line at its feet up to nose height. That's the "beam" each nose has to break, and it shows why a dog high above the floor line can already be over (or still short of) the line.
+- **Inches:** with feet selected, any result under 1 ft is shown in whole inches (for example +7 in).
+- **Copy log** button next to the hidden diagnostic log (tap the version number to show it).
+
 ## 0.13.3 (20 Dec 2026)
 - "Test with a video" now plays at normal speed by default (it was half speed).
 

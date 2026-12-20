@@ -111,6 +111,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <select id="vidRate" style="flex:1;min-width:120px"><option value="1" selected>Normal speed</option><option value="0.5">Half speed</option><option value="0.25">Quarter speed</option></select>
       <button class="btn" id="backLive" hidden>Back to live camera</button>
     </div>
+    <button id="copyDiag" hidden style="margin-top:10px">Copy log</button>
     <pre id="diag" hidden style="white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px;max-height:260px;overflow:auto;margin-top:10px"></pre>
     <div id="gallery" hidden>
       <h2 id="galTitle">Race results</h2>
@@ -128,7 +129,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.13.3</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.13.4</p>
 </main>
 
 
@@ -144,7 +145,8 @@ const FT=3.28084, TIGHT=0.3, DEF_SPEED=8, DEF_MARK=1.524; // tight band is a gue
 const EARLY_WIN=2.5,STEP=1/30, PASS=n=>'Pass '+n; // races can have any number of crossovers (re-runs after faults), so passes are just numbered
 let units=store.get('units','m'), calib=store.get('lines',null), markD=DEF_MARK;
 const uLen=()=>units==='m'?' m':' ft';
-function fmtD(m){const v=units==='m'?m:m*FT;return Math.abs(v).toFixed(units==='m'?2:1)+uLen()}
+function fmtD(m){const v=units==='m'?m:m*FT;if(units!=='m'&&Math.round(Math.abs(v)*12)<12)return Math.round(Math.abs(v)*12)+' in'; // under 1 ft: whole inches
+  return Math.abs(v).toFixed(units==='m'?2:1)+uLen()}
 const fmtS=m=>(m<-0.004?'−':'+')+fmtD(m);
 function setUnits(u){units=u;store.set('units',u);$('uM').setAttribute('aria-pressed',u==='m');$('uF').setAttribute('aria-pressed',u==='ft');if(last)show(last);draw()}
 // Flyball terms: the outgoing dog is coming home and leaves the lane into the run-back; the incoming dog comes
@@ -403,8 +405,11 @@ $('vidFile').onchange=async()=>{const f=$('vidFile').files[0];if(!f)return;$('vi
   const tick=()=>{if(!live||!live.file)return;liveFrame();draw();v.requestVideoFrameCallback(tick)};v.requestVideoFrameCallback(tick);setTimeout(draw,300)};
 v.addEventListener('ended',()=>{if(live&&live.file&&live.racing){dlog('video finished');endRace()}});
 // hidden: tap the version number to show or hide the video-test log (for diagnosis only)
-$('ver').onclick=()=>{const d=$('diag');if(d.textContent)d.hidden=!d.hidden};
-$('backLive').onclick=()=>{v.pause();if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()}live=null;$('backLive').hidden=true;$('diag').hidden=true;$('gallery').hidden=true;startLive()};
+$('ver').onclick=()=>{const d=$('diag');if(d.textContent){d.hidden=!d.hidden;$('copyDiag').hidden=d.hidden}};
+$('copyDiag').onclick=async()=>{const t=$('diag').textContent,b=$('copyDiag');
+  try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}
+  b.textContent='Copied';setTimeout(()=>b.textContent='Copy log',1500)};
+$('backLive').onclick=()=>{v.pause();if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()}live=null;$('backLive').hidden=true;$('diag').hidden=true;$('copyDiag').hidden=true;$('gallery').hidden=true;startLive()};
 // zoom and lens: Chrome on Android lets a page set the camera's zoom, and lists each back lens as its own camera.
 // Lenses and zoom ranges differ between phones; whatever this phone offers is shown.
 let lenses=[],lensI=0;
@@ -452,10 +457,11 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   if(TK.ref){if(TK.vw!==W||TK.vh!==H){unlockAll();say('The camera view changed, so the lines were unlocked. Check them and lock them again.')}
     else if(t-TK.last>0.08){TK.last=t;if(tkStep()){applyLocks();draw();L.bg=null}}}
   if(!L.racing)return;
-  // frames are grabbed as GPU pictures (cheap, so a busy phone skips fewer frames) and only turned into pixels
-  // if they end up being checked for dogs
-  const bmp=createImageBitmap(v,{resizeWidth:BW,resizeHeight:bh,resizeQuality:'low'}).catch(()=>null);
-  L.buf.push({t,bmp});while(L.buf.length&&L.buf[0].t<t-1.5){const o=L.buf.shift();if(!o.keep)o.bmp.then(b=>b&&b.close())}
+  // each frame is copied into a small picture of its own (cheap, so a busy phone skips fewer frames); the pixels are
+  // only read out if the frame ends up being checked for dogs. Pictures are reused once they drop out of the 1.5 s.
+  const pool=L.pool||(L.pool=[]);let cv=pool.pop();if(!cv||cv.width!==BW||cv.height!==bh){cv=document.createElement('canvas');cv.width=BW;cv.height=bh}
+  cv.getContext('2d').drawImage(v,0,0,BW,bh);
+  L.buf.push({t,cv});while(L.buf.length&&L.buf[0].t<t-1.5){const o=L.buf.shift();if(!o.keep)pool.push(o.cv)}
   const sw=SW,sh=Math.round(sw*bh/BW);if(mc.width!==sw||mc.height!==sh){mc.width=sw;mc.height=sh;L.bg=null}
   mx2.drawImage(v,0,0,sw,sh);const d=mx2.getImageData(0,0,sw,sh).data,cur=new Float32Array(sw*sh);
   for(let i=0;i<sw*sh;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
@@ -479,7 +485,7 @@ raceBtn.onclick=()=>{if(!live)return;
     if(live.file){v.currentTime=0;v.playbackRate=+$('vidRate').value;v.play();dlog('race started, playing at '+$('vidRate').selectedOptions[0].text.toLowerCase())}}
   else endRace()};
 async function analyseClip(clip){const L=live;if(!L)return;
-  const raw=clip;clip=[];for(const f of raw){if(f.img){clip.push(f);continue}const b=await f.bmp;if(!b)continue;bx2.drawImage(b,0,0);clip.push({t:f.t,img:bx2.getImageData(0,0,b.width,b.height)});b.close()}
+  const raw=clip;clip=[];for(const f of raw){if(f.img){clip.push(f);continue}clip.push({t:f.t,img:f.cv.getContext('2d').getImageData(0,0,f.cv.width,f.cv.height)});if(L.pool&&L.pool.length<120)L.pool.push(f.cv)}
   if(clip.length<5)return;
   try{const m=await getModel(),W=clip[0].img.width,H=clip[0].img.height;
     const dt=(clip[clip.length-1].t-clip[0].t)/(clip.length-1),k=Math.max(1,Math.round(0.05/dt));
@@ -509,7 +515,8 @@ async function analyseClip(clip){const L=live;if(!L)return;
     const n=L.race.length+1,leg=PASS(n),e=passEntry(res,leg);show(e);
     // the photo: the frame at the moment the outgoing dog's nose breaks the start line (its fence),
     // the same moment the distance is measured at, even if the post hides part of that dog then
-    const fi=near(res.out.tc);
+    // (the first frame taken after that moment, so the outgoing nose is just over the line rather than just short of it)
+    let fi=clip.findIndex(f=>f.t>=res.out.tc-0.004);if(fi<0)fi=near(res.out.tc);
     await run(fi);L.race.push({img:photo(clip[fi].img,det.get(fi),res,e,n),e,n});
     dlog('  RECORDED '+leg+': '+judge(e).word+' '+fmtS(judge(e).d));say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
     if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
@@ -523,6 +530,12 @@ function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.crea
   const j=judge(e),col=j.cls==='early'?'#ff596b':j.cls==='tight'?'#3be5a2':'#ffcc70';
   x.lineWidth=3;x.setLineDash([10,6]);x.strokeStyle='#ffcc70';x.beginPath();x.moveTo(xAt(calib.s,0)*W,0);x.lineTo(xAt(calib.s,1)*W,H);x.stroke();
   if(calib.f){x.strokeStyle='#fff';x.beginPath();x.moveTo(xAt(calib.f,0)*W,0);x.lineTo(xAt(calib.f,1)*W,H);x.stroke()}x.setLineDash([]);
+  // the virtual fence: from the start line at each dog's feet, straight up (following the posts' lean) to nose height,
+  // so you can see where each nose had to be to break the line
+  if(res&&res.out&&res.inc){const vpy=(calib.vpy||1e6)*H;x.lineWidth=5;x.strokeStyle='#ffcc70';
+    for(const tr of [res.out,res.inc]){const p=tr.t.pts.slice().sort((a,b)=>Math.abs(a.t-res.out.tc)-Math.abs(b.t-res.out.tc))[0];if(!p)continue;
+      const yf=p.b[1]+p.b[3],yn=Math.max(0,p.b[1]-p.b[3]*0.15),xf=xAt(calib.s,yf/H)*W,k=(yf-yn)/Math.max(1,vpy-yn),xn=(xf-W/2*k)/(1-k);
+      x.beginPath();x.moveTo(xf,yf);x.lineTo(xn,yn);x.stroke()}x.lineWidth=3}
   (boxes||[]).forEach(b=>{const inc=res&&res.inc&&res.inc.t.pts.some(p=>Math.abs(p.b[0]-b[0])<2&&Math.abs(p.b[1]-b[1])<2);x.strokeStyle=inc?'#ffcc70':'#ff6a5e';x.strokeRect(b[0],b[1],b[2],b[3])});
   const bh=Math.round(H*.2);x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,H-bh,W,bh);
   x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px system-ui,sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);

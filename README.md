@@ -10,7 +10,7 @@ Pawcision is a phone web app for the team member standing at the start line. It 
 
 The **incoming** dog is the one coming from the run-back into the lane, heading out to the boxes. The **outgoing** dog is the one finishing its leg and coming home into the run-back.
 
-Distances are shown in metres or feet (m / ft switch at the top).
+Distances are shown in metres or feet (m / ft switch at the top). In feet, anything under 1 ft is shown in inches.
 
 Open it at **https://darrenjline.github.io/Pawcision/**
 
@@ -31,7 +31,7 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 3. **Lock the lines.** Once both lines are in place, press **Lock start line** and **Lock 5 ft line**. Locked lines lose their handles, so they can't be knocked by accident, and they follow the floor if the phone moves a little. Press Unlock to adjust a line again. Locking works best when the picture has some detail in it (floor markings, mats, barriers). Big movements, or turning the phone, mean checking and locking the lines again.
 4. **Photo sharpness.** On phones that allow it, pick a faster setting so fast dogs aren't blurred. Sharper photos need more light, so indoors they will look darker.
 5. **Start race.** Press it just before the first dog goes. Each changeover is spotted and measured automatically.
-6. **End race.** The race results appear: swipe left and right through one photo per pass.
+6. **End race.** The race results appear: swipe left and right through one photo per pass. Each photo is the moment the outgoing dog's nose crosses the start line. Short solid yellow uprights at each dog show the start line raised to nose height (the "beam" the nose has to break).
 7. **Save images** saves all the race photos (with distances) to the phone. On Android they go to Downloads, which shows in the Gallery app as a "Downloads" album.
 8. **New race** goes back to the camera, ready for the next heat.
 
@@ -48,7 +48,7 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 
 ## Testing with a saved video (temporary)
 
-**Test with a video** plays a saved race video through the same steps as the live camera. Use it to check why a crossover was or wasn't picked up; the results show as photos, just like a live race. Tap the version number at the bottom to show or hide a diagnostic log. Set the lines on the first frame, choose a speed, and press Start race. Press **Back to live camera** when you're finished.
+**Test with a video** plays a saved race video through the same steps as the live camera. Use it to check why a crossover was or wasn't picked up; the results show as photos, just like a live race. Tap the version number at the bottom to show or hide a diagnostic log, with a Copy log button. Set the lines on the first frame, choose a speed, and press Start race. Press **Back to live camera** when you're finished.
 
 ## Files
 
