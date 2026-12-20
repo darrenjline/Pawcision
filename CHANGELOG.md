@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.14.6 (20 Dec 2026)
+- The race status line now sits **above** the Start/End race button, right under the camera view, so it can be read without scrolling. During a race it also shows the last pass, for example "Race on. 2 changeovers measured. Last: Pass 2, Late +1 ft."
+
 ## 0.14.5 (20 Dec 2026)
 - **Marks sit on the noses.** The photo is now the frame nearest the moment the outgoing nose breaks the line, and the red and amber marks are drawn where each nose was in that very frame, from the floor up to nose height. Before, the amber mark showed the measured spot even when the photo was a frame or two later, so it could sit on a shoulder (Daz, 22189).
 - **Steadier crossing time.** The outgoing dog's crossing moment now comes from a straight line through all its sightings within 0.15 s, so one odd sighting can't pull it a frame early or late.

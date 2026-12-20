@@ -87,10 +87,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <p class="hint" id="startHint">Starting the camera… Point the phone side-on at the start line and keep it still.</p>
     <div class="stage" id="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
     <div id="liveBox" hidden>
+      <p class="hint" id="liveState" style="margin:8px 0 0">Press Start race just before the first dog goes. Each changeover is measured automatically.</p>
       <div class="row cam">
         <button class="btn hold go" id="raceBtn">Start race</button>
       </div>
-      <p class="hint" id="liveState">Press Start race just before the first dog goes. Each changeover is measured automatically.</p>
     </div>
     <div class="row" id="lineTools" hidden>
       <button class="btn lockb" id="lockS">Lock start line</button>
@@ -129,7 +129,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.5</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.6</p>
 </main>
 
 
@@ -566,7 +566,7 @@ async function analyseMotion(at,clip){const L=live;if(!L)return;
     const img=f.img||f.cv.getContext('2d').getImageData(0,0,f.cv.width,f.cv.height);
     L.race.push({img:photoM(img,res,e),e,n});
     dlog('  RECORDED '+leg+': '+judge(e).word+' '+fmtS(judge(e).d));say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
-    if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
+    if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured. Last: '+leg+', '+judge(e).word+' '+fmtS(judge(e).d)+'.'
   }catch(err){say((err&&err.message)||'Could not measure that pass.')}
   // done with these frames: let them be recycled once they drop out of the 1.5 s buffer, not before (recycling a
   // picture that was still in the buffer put the wrong moment in a later pass's photo)
