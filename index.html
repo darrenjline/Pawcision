@@ -129,7 +129,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.0</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.1</p>
 </main>
 
 
@@ -144,7 +144,8 @@ const EARLY_WIN=2.5,STEP=1/30, PASS=n=>'Pass '+n; // races can have any number o
 let units=store.get('units','m'), calib=store.get('lines',null), markD=DEF_MARK;
 const uLen=()=>units==='m'?' m':' ft';
 function fmtD(m){const v=units==='m'?m:m*FT;if(units!=='m'&&Math.round(Math.abs(v)*12)<12)return Math.round(Math.abs(v)*12)+' in'; // under 1 ft: whole inches
-  return Math.abs(v).toFixed(units==='m'?2:1)+uLen()}
+  if(units!=='m'){const q=Math.round(Math.abs(v)*4),w=Math.floor(q/4),fr=['','¼','½','¾'][q%4];return (w||!fr?w:'')+fr+uLen()} // feet in quarters: 3½ ft
+  return Math.abs(v).toFixed(2)+uLen()}
 const fmtS=m=>(m<-0.004?'−':'+')+fmtD(m);
 function setUnits(u){units=u;store.set('units',u);$('uM').setAttribute('aria-pressed',u==='m');$('uF').setAttribute('aria-pressed',u==='ft');if(last)show(last);draw()}
 // Flyball terms: the outgoing dog is coming home and leaves the lane into the run-back; the incoming dog comes
@@ -523,8 +524,10 @@ function motionSolve(hist){if(hist.length<4)return {ok:false,why:'Too few frames
     for(const r of b.runs){let best=null,bo=0;for(const q of a.runs){const o=Math.min(r.x1,q.x1)-Math.max(r.x0,q.x0);if(o>bo){bo=o;best=q}}
       if(!best)continue;
       const endO=so>0?1:0,endI=si>0?1:0,ex=(rr,e)=>e===1?rr.x1:rr.x0;
-      if((ex(r,endO)-ex(best,endO))*so>1.5){const f=frontM(r,endO,g,W2,H2);if(f)outS.push({t:b.t,...f})}
-      if((ex(r,endI)-ex(best,endI))*si>1.5){const f=frontM(r,endI,g,W2,H2);if(f)incS.push({t:b.t,...f})}}}
+      // an end that jumps further than a dog can run (16 m/s) is two things joining up, not a nose moving
+      const ok=(dx,f)=>f&&dx<=16*(b.t-a.t)*(g.ppmAt(f.yf)||W2/8)+3;
+      {const dx=(ex(r,endO)-ex(best,endO))*so;if(dx>1.5){const f=frontM(r,endO,g,W2,H2);if(ok(dx,f))outS.push({t:b.t,...f})}}
+      {const dx=(ex(r,endI)-ex(best,endI))*si;if(dx>1.5){const f=frontM(r,endI,g,W2,H2);if(ok(dx,f))incS.push({t:b.t,...f})}}}}
   // keep the fronts that line up into one steady run (3 to 15 m/s) in the right direction
   const line=(S,sg)=>{let best=null;for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){const dt=S[j].t-S[i].t;if(dt<0.02)continue;
       const k=(S[j].d-S[i].d)/dt;if(k*sg<3||k*sg>15)continue;const inl=S.filter(p=>Math.abs(S[i].d+k*(p.t-S[i].t)-p.d)<0.25);

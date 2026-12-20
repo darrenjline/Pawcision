@@ -2,6 +2,10 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.14.1 (20 Dec 2026)
+- **Feet without decimals.** Distances in feet are rounded to the nearest quarter: 3 ft, 3¼ ft, 3½ ft, 3¾ ft. Under 1 ft is still shown in inches. (The old "3.6 ft" meant 3 and 6 tenths of a foot, about 3 ft 7 in, not 3 ft 6 in.)
+- Movement tracking no longer mistakes two moving things joining up for a nose jumping forward. On the 22159 recording this had turned a near nose-to-nose pass into "late".
+
 ## 0.14.0 (20 Dec 2026)
 - **No more dog recognition (Daz's call: anything moving across the start line is a dog).** The app now works only from movement. Each frame is compared with the empty scene; each moving front is followed, and its direction says which dog it is: heading for the run-back = outgoing nose, heading for the boxes = incoming nose. The pass is measured where the incoming nose is at the moment the outgoing nose breaks the start line (the line raised to nose height along the posts' lean). If the near post hides the outgoing nose right at the line, its crossing is worked out from just before and after (within 0.15 s), as before.
 - Much lighter on the phone: the detector (about 5 MB) is no longer downloaded or run, so many more frames a second get looked at.

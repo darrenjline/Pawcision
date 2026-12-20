@@ -10,7 +10,7 @@ Pawcision is a phone web app for the team member standing at the start line. It 
 
 The **incoming** dog is the one coming from the run-back into the lane, heading out to the boxes. The **outgoing** dog is the one finishing its leg and coming home into the run-back.
 
-Distances are shown in metres or feet (m / ft switch at the top). In feet, anything under 1 ft is shown in inches.
+Distances are shown in metres or feet (m / ft switch at the top). In feet, results are rounded to the nearest quarter foot (3½ ft), and anything under 1 ft is shown in inches.
 
 Open it at **https://darrenjline.github.io/Pawcision/**
 
