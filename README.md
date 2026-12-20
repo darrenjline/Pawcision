@@ -46,6 +46,10 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 - **Switch lens** appears only when the phone offers more than one back camera to the browser.
 - Not yet tuned on real flyball footage, so treat the numbers as a guide until it has been checked against a few real races.
 
+## Testing with a saved video (temporary)
+
+**Test with a video** plays a saved race video through the same steps as the live camera. Use it to check why a crossover was or wasn't picked up. Set the lines on the first frame, choose a speed, and press Start race. The log under the video explains what the app saw at each moment. Press **Back to live camera** when you're finished.
+
 ## Files
 
 - `CHANGELOG.md`: what changed in each version.

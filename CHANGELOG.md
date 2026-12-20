@@ -2,6 +2,11 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.12.0 (20 Dec 2026), temporary diagnostics
+- New **Test with a video** button (temporary, for finding out why real crossovers were missed). Pick a saved video, set the lines on its first frame, and press Start race. The video plays through exactly the same steps as the live camera, at normal, half or quarter speed. Race results and photos work as usual, and End race happens by itself when the video finishes.
+- A log under the video shows what the app saw: how much movement there was at the line each second, when it checked for dogs, how many dogs the detector found, and whether a crossover was recorded or why not.
+- **Back to live camera** returns to normal use.
+
 ## 0.11.0 (18 Dec 2026)
 - New **Lock start line** and **Lock 5 ft line** buttons. When a line is locked its drag handles disappear and the button changes to Unlock. Press Unlock to get the handles back.
 - Locked lines stay on the floor markings if the phone moves a little. The app remembers detailed spots in the picture at the moment of locking, finds where they've moved to several times a second, and shifts the locked lines by the same amount. Dogs running across some of the spots don't throw it off.

@@ -105,6 +105,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="hint" id="shutHint" hidden style="flex:1 0 100%;margin:0">Sharper photos need more light. In dim light or indoors, the picture will look darker.</p>
     </div>
     <p class="hint" id="camInfo" hidden></p>
+    <div class="row" id="diagTools">
+      <label class="btn" for="vidFile" id="vidPick" style="text-align:center;cursor:pointer;margin:0;font-size:15px;text-transform:none;letter-spacing:0;color:var(--text)">Test with a video</label>
+      <input type="file" id="vidFile" accept="video/*" hidden>
+      <select id="vidRate" style="flex:1;min-width:120px"><option value="1">Normal speed</option><option value="0.5" selected>Half speed</option><option value="0.25">Quarter speed</option></select>
+      <button class="btn" id="backLive" hidden>Back to live camera</button>
+    </div>
+    <pre id="diag" hidden style="white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px;max-height:260px;overflow:auto;margin-top:10px"></pre>
     <div id="gallery" hidden>
       <h2 id="galTitle">Race results</h2>
       <div class="shots" id="shots" tabindex="0" aria-label="Pass photos"></div>
@@ -121,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.11.0</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.0</p>
 </main>
 
 
@@ -327,13 +334,28 @@ async function startLive(devId){
     $('startRow').hidden=true;$('liveBox').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;
     say(calib?'Check the yellow line sits on the start line and the white line on the 5 ft marker.':'Finding the start line…',true);
     getModel().then(()=>{if(live&&!live.racing&&!devId)say('Ready. Press Start race just before the first dog goes.',true)}).catch(e=>say(e.message));
-    const tick=()=>{if(!live)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
+    const tick=()=>{if(!live||live.file)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
     tick();
   }catch(e){say('Something went wrong starting the camera view ('+((e&&e.message)||e)+'). Please send me a screenshot.');stopLive()}}
+// Video test (diagnostics): plays a saved video through exactly the same steps as the live camera, using the video's
+// own clock, and writes a log of what the app saw. Slower playback gives the phone time to check every crossover.
+function dlog(m,at){if(!live||!live.file)return;const d=$('diag');d.hidden=false;d.textContent+=(at!=null?at:(v.currentTime||0)).toFixed(2).padStart(6)+'s  '+m+'\n';d.scrollTop=d.scrollHeight}
+$('vidFile').onchange=async()=>{const f=$('vidFile').files[0];if(!f)return;$('vidFile').value='';
+  if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());unlockAll();
+  live={st:null,file:true,buf:[],racing:false,busy:0,race:[],bg:null,n:0,base:{a:0,b:0}};
+  v.srcObject=null;if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(f);v.loop=false;v.muted=true;
+  await new Promise(res=>v.addEventListener('loadeddata',res,{once:true}));v.pause();v.currentTime=0;
+  $('camTools').hidden=true;$('backLive').hidden=false;$('startRow').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;fitStage();
+  $('diag').hidden=false;$('diag').textContent='Video: '+f.name+' · '+v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' s\n';
+  say('Video loaded. Set the lines on the first frame, then press Start race to play it through the app.',true);
+  getModel().catch(e=>say(e.message));
+  const tick=()=>{if(!live||!live.file)return;liveFrame();draw();v.requestVideoFrameCallback(tick)};v.requestVideoFrameCallback(tick);setTimeout(draw,300)};
+v.addEventListener('ended',()=>{if(live&&live.file&&live.racing){dlog('video finished');endRace()}});
+$('backLive').onclick=()=>{v.pause();if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()}live=null;$('backLive').hidden=true;$('diag').hidden=true;$('gallery').hidden=true;startLive()};
 // zoom and lens: Chrome on Android lets a page set the camera's zoom, and lists each back lens as its own camera.
 // Lenses and zoom ranges differ between phones; whatever this phone offers is shown.
 let lenses=[],lensI=0;
-async function camControls(){const tr=live.st.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{},set=tr.getSettings?tr.getSettings():{};
+async function camControls(){if(!live.st){$('camTools').hidden=true;return}const tr=live.st.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{},set=tr.getSettings?tr.getSettings():{};
   $('camTools').hidden=false;
   // shutter speed: a short exposure freezes fast dogs. exposureTime is in units of 100 microseconds.
   const canShut=cap.exposureTime&&cap.exposureMode&&cap.exposureMode.includes('manual');$('shutBox').hidden=!canShut;$('shutHint').hidden=!canShut;
@@ -372,7 +394,7 @@ $('liveBtn').onclick=()=>startLive();
 function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   if(!calib){autoLines();return}
   if(!calib.f){calib.f=defaultMark(calib.s);saveLines()}
-  const L=live,t=performance.now()/1000,bh=Math.round(BW*H/W);
+  const L=live,t=L.file?v.currentTime:performance.now()/1000,bh=Math.round(BW*H/W);
   if(bc.width!==BW||bc.height!==bh){bc.width=BW;bc.height=bh;L.buf=[];L.bg=null}
   if(TK.ref){if(TK.vw!==W||TK.vh!==H){unlockAll();say('The camera view changed, so the lines were unlocked. Check them and lock them again.')}
     else if(t-TK.last>0.08){TK.last=t;if(tkStep()){applyLocks();draw();L.bg=null}}}
@@ -388,7 +410,8 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   const lvl=L.n<20?0:Math.min(ma/Math.max(.04,L.base.a*3),mb/Math.max(.04,L.base.b*3));
   const rate=lvl<0.5?.03:.002;for(let i=0;i<cur.length;i++)bg[i]+=(cur[i]-bg[i])*rate;
   if(lvl<0.5){L.base.a=L.base.a*.98+ma*.02;L.base.b=L.base.b*.98+mb*.02}
-  if(lvl>=1&&t>L.cool&&!L.trig)L.trig=t;
+  if(L.file){L.maxLvl=Math.max(L.maxLvl||0,lvl);if(!L.lvlT||t-L.lvlT>=1){if(L.lvlT)dlog('line activity '+(L.maxLvl).toFixed(2)+' (needs 1.00 to check for a crossover)');L.lvlT=t;L.maxLvl=0}}
+  if(lvl>=1&&t>L.cool&&!L.trig){L.trig=t;dlog('movement on both sides of the line: checking for dogs')}
   if(L.trig&&t>L.trig+0.5){const at=L.trig;L.trig=null;L.cool=at+1.2;const clip=L.buf.filter(f=>f.t>=at-0.8);L.busy++;L.chain=(L.chain||Promise.resolve()).then(()=>analyseClip(clip)).finally(()=>{L.busy--;if(L.ending&&!L.busy)showGallery()})}}
 const SW=160,mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willReadFrequently:true});
 const raceBtn=$('raceBtn');
@@ -396,8 +419,9 @@ raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
   if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
-    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
-    $('liveState').textContent='Race on. Watching the line for changeovers.'}
+    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('diagTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
+    $('liveState').textContent='Race on. Watching the line for changeovers.';
+    if(live.file){v.currentTime=0;v.playbackRate=+$('vidRate').value;v.play();dlog('race started, playing at '+$('vidRate').selectedOptions[0].text.toLowerCase())}}
   else endRace()};
 async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
   try{const m=await getModel(),W=clip[0].img.width,H=clip[0].img.height;
@@ -406,6 +430,9 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     const frs=()=>[...det.keys()].sort((a,b)=>a-b).map(i=>({t:clip[i].t,i,boxes:det.get(i)}));
     for(let i=0;i<clip.length;i+=k)await run(i);                                   // quick look, about 20 frames a second
     let res=solve(frs(),calib,W,H,k*dt);
+    if(L.file){const fr=frs(),seen=fr.filter(f=>f.boxes.length).length,mx=Math.max(0,...fr.map(f=>f.boxes.length));
+      dlog('  clip '+clip[0].t.toFixed(2)+'–'+clip[clip.length-1].t.toFixed(2)+' s: dogs found in '+seen+' of '+fr.length+' frames (most at once: '+mx+'); '+res.tracks.length+' dog tracks');
+      dlog('  '+(res.ok?'both dogs followed to the line':(res.why||'no result')+(res.lone?(res.lone.inc?' [incoming dog crossed alone]':'')+(res.lone.out?' [outgoing dog crossed alone]':''):'')))}
     if(!res.ok){
       // One dog alone at the line: the other dog of the crossover is out of shot.
       // Incoming dog alone, then the outgoing dog home within EARLY_WIN s: a very early pass.
@@ -414,7 +441,7 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
       // photo is the moment the outgoing dog crossed. The last dog home has no incoming dog after it, so it has no crossover.
       const lo=res.lone||{},near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);
       const record=async(late,gap,img,boxes,note)=>{const n=L.race.length+1,leg=PASS(n),e={leg,gap,late,note};show(e);
-        L.race.push({img:photo(img,boxes,null,e,n),e,n});say(leg+': '+judge(e).word+' about '+fmtS(late)+'. '+note[0].toUpperCase()+note.slice(1)+'.');
+        L.race.push({img:photo(img,boxes,null,e,n),e,n});dlog('  RECORDED '+leg+' (other dog out of view): '+fmtS(late));say(leg+': '+judge(e).word+' about '+fmtS(late)+'. '+note[0].toUpperCase()+note.slice(1)+'.');
         if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'};
       const spd=v=>Math.min(12,Math.max(4,v||DEF_SPEED));
       if(lo.inc&&!lo.out){const h=L.pendingHome,gap=h?lo.inc.tc-h.t:-1;
@@ -433,7 +460,7 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     const c0=near(res.out.tc);let fi=c0,best=-1;
     for(let i=Math.max(0,c0-1);i<=Math.min(clip.length-1,c0+1);i++){const sh=sharp(clip[i].img);if(sh>best){best=sh;fi=i}}
     await run(fi);L.race.push({img:photo(clip[fi].img,det.get(fi),res,e,n),e,n});
-    say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
+    dlog('  RECORDED '+leg+': '+judge(e).word+' '+fmtS(judge(e).d));say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
     if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
   }catch(err){say((err&&err.message)||'Could not measure that pass.')}
 }
@@ -450,7 +477,7 @@ function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.crea
   x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px system-ui,sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
   x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px system-ui,sans-serif';x.textAlign='right';x.fillText(e.leg,W-12,H-bh/2);
   return c.toDataURL('image/jpeg',0.85)}
-function endRace(){const L=live;L.racing=false;L.buf=[];raceBtn.textContent='Start race';raceBtn.classList.add('go');
+function endRace(){const L=live;L.racing=false;if(L.file)v.pause();L.buf=[];raceBtn.textContent='Start race';raceBtn.classList.add('go');
   if(L.busy){L.ending=true;$('liveState').textContent='Finishing the last measurement…';return}showGallery()}
 function showGallery(){const L=live;if(!L)return;L.ending=false;const r=L.race;lastRace=r;raceStamp=new Date();
   $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No changeovers were measured this race';
@@ -469,7 +496,7 @@ function saveShot(p){const a=document.createElement('a');a.href=p.img;a.download
 $('gSaveAll').onclick=async()=>{const r=lastRace||[];for(const p of r){saveShot(p);await new Promise(t=>setTimeout(t,400))}say('Saved '+r.length+(r.length===1?' photo':' photos')+' to Downloads. Open Gallery and look in the Downloads album.',true)};
 $('shots').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')slide(-1);if(e.key==='ArrowRight')slide(1)});
 $('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
-  live.race=[];live.buf=[];$('gallery').hidden=true;$('lockS').hidden=false;lockUi();$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('camTools').hidden=false;$('resBox').hidden=true;fitStage();
+  live.race=[];live.buf=[];$('gallery').hidden=true;$('lockS').hidden=false;lockUi();$('diagTools').hidden=false;$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('camTools').hidden=false;$('resBox').hidden=true;fitStage();if(live.file){v.pause();v.currentTime=0;$('camTools').hidden=true}
   $('liveState').textContent='Press Start race just before the first dog goes.';say('')};
 
 function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=devicePixelRatio||1;
