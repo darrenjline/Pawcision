@@ -108,7 +108,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="row" id="diagTools">
       <label class="btn" for="vidFile" id="vidPick" style="text-align:center;cursor:pointer;margin:0;font-size:15px;text-transform:none;letter-spacing:0;color:var(--text)">Test with a video</label>
       <input type="file" id="vidFile" accept="video/*" hidden>
-      <select id="vidRate" style="flex:1;min-width:120px"><option value="1" selected>Normal speed</option><option value="0.5">Half speed</option><option value="0.25">Quarter speed</option></select>
+      <select id="vidRate" style="flex:1;min-width:120px"><option value="1" selected>Normal speed</option><option value="0.5">Half speed</option><option value="0.25">Quarter speed</option><option value="step">Every frame (slower than real time)</option></select>
       <button class="btn" id="backLive" hidden>Back to live camera</button>
     </div>
     <button id="copyDiag" hidden style="margin-top:10px">Copy log</button>
@@ -129,12 +129,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.13.4</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.0</p>
 </main>
 
 
-<script src="lib/tf.min.js" defer></script>
-<script src="lib/coco-ssd.min.js" defer></script>
 <script>
 window.addEventListener('DOMContentLoaded',()=>{
 const $=id=>document.getElementById(id);
@@ -386,7 +384,7 @@ async function startLive(devId){
     unlockAll();v.srcObject=st;await v.play();camControls();
     $('startRow').hidden=true;$('liveBox').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;
     say(calib?'Check the yellow line sits on the start line and the white line on the 5 ft marker.':'Finding the start line…',true);
-    getModel().then(()=>{if(live&&!live.racing&&!devId)say('Ready. Press Start race just before the first dog goes.',true)}).catch(e=>say(e.message));
+    if(!devId)say('Ready. Press Start race just before the first dog goes.',true);
     const tick=()=>{if(!live||live.file)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
     tick();
   }catch(e){say('Something went wrong starting the camera view ('+((e&&e.message)||e)+'). Please send me a screenshot.');stopLive()}}
@@ -401,8 +399,13 @@ $('vidFile').onchange=async()=>{const f=$('vidFile').files[0];if(!f)return;$('vi
   $('camTools').hidden=true;$('backLive').hidden=false;$('startRow').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;fitStage();
   $('diag').textContent='Video: '+f.name+' · '+v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' s\n';
   say('Video loaded. Set the lines on the first frame, then press Start race to play it through the app.',true);
-  getModel().catch(e=>say(e.message));
-  const tick=()=>{if(!live||!live.file)return;liveFrame();draw();v.requestVideoFrameCallback(tick)};v.requestVideoFrameCallback(tick);setTimeout(draw,300)};
+  const tick=()=>{if(!live||!live.file)return;if(!live.stepping){liveFrame();draw()}v.requestVideoFrameCallback(tick)};v.requestVideoFrameCallback(tick);setTimeout(draw,300)};
+// "Every frame": step through the video 1/60 s at a time and let each check finish before moving on, so the
+// result shows what the measuring does with a full 60 frames a second, whatever this phone can decode.
+async function stepVideo(){const L=live;L.stepping=true;v.pause();
+  for(let t=0;live===L&&L.racing&&t<v.duration-0.01;t+=1/60){v.currentTime=t;await new Promise(r=>v.addEventListener('seeked',r,{once:true}));
+    liveFrame();draw();if(L.busy)await L.chain}
+  L.stepping=false;if(live===L&&L.racing){dlog('video finished');endRace()}}
 v.addEventListener('ended',()=>{if(live&&live.file&&live.racing){dlog('video finished');endRace()}});
 // hidden: tap the version number to show or hide the video-test log (for diagnosis only)
 $('ver').onclick=()=>{const d=$('diag');if(d.textContent){d.hidden=!d.hidden;$('copyDiag').hidden=d.hidden}};
@@ -470,19 +473,115 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   const ma=sideOcc(g,cur,bg,sw,sh,w,cs,big), mb=sideOcc(g,cur,bg,sw,sh,w,-cs,big);
   const lvl=L.n<20?0:Math.min(ma/Math.max(.04,L.base.a*3),mb/Math.max(.04,L.base.b*3));
   const rate=lvl<0.5?.03:.002;for(let i=0;i<cur.length;i++)bg[i]+=(cur[i]-bg[i])*rate;
+  motionFrame(L,t,rate);
   if(lvl<0.5){L.base.a=L.base.a*.98+ma*.02;L.base.b=L.base.b*.98+mb*.02}
-  if(L.file){L.maxLvl=Math.max(L.maxLvl||0,lvl);if(!L.lvlT||t-L.lvlT>=1){if(L.lvlT)dlog('line activity '+(L.maxLvl).toFixed(2)+' (needs 1.00 to check for a crossover)');L.lvlT=t;L.maxLvl=0}}
+  if(L.file){L.fc=(L.fc||0)+1;L.maxLvl=Math.max(L.maxLvl||0,lvl);if(!L.lvlT||t-L.lvlT>=1){if(L.lvlT)dlog('line activity '+(L.maxLvl).toFixed(2)+' (needs 1.00 to check for a crossover), '+Math.round(L.fc/(t-L.lvlT))+' frames a second');L.lvlT=t;L.maxLvl=0;L.fc=0}}
+  // if the picture near the line stays different for over 3 s (light change, phone nudged, people standing there),
+  // learn the scene again instead of checking for dogs over and over
+  if(lvl>=0.5){if(L.hiSince==null)L.hiSince=t;else if(t-L.hiSince>3){L.hiSince=null;L.bg=null;L.bg2=null;L.base={a:0,b:0};dlog('the picture near the line changed for a while: learning the scene again');return}}else L.hiSince=null;
   if(lvl>=1&&t>L.cool&&!L.trig){L.trig=t;dlog('movement on both sides of the line: checking for dogs')}
-  if(L.trig&&t>L.trig+0.5){const at=L.trig;L.trig=null;L.cool=at+1.2;const clip=L.buf.filter(f=>f.t>=at-0.8);clip.forEach(f=>f.keep=true);L.busy++;L.chain=(L.chain||Promise.resolve()).then(()=>analyseClip(clip)).finally(()=>{L.busy--;if(L.ending&&!L.busy)showGallery()})}}
+  if(L.trig&&t>L.trig+0.5){const at=L.trig;L.trig=null;L.cool=at+1.2;const clip=L.buf.filter(f=>f.t>=at-0.8);clip.forEach(f=>f.keep=true);L.busy++;L.chain=(L.chain||Promise.resolve()).then(()=>analyseMotion(at,clip)).finally(()=>{L.busy--;if(L.ending&&!L.busy)showGallery()})}}
+// ---- Movement tracking (no dog recognition: anything moving across the start line is a dog) ----
+// Each frame, a 320-pixel-wide grey copy is compared with the learnt empty scene. Columns with enough changed pixels
+// are grouped into "runs" (something moving there). Between frames, a run whose end advances is a moving front:
+// the end heading towards the run-back is the outgoing dog's nose, the end heading towards the boxes is the
+// incoming dog's nose. Each front is turned into metres from the start line (plus = run-back side) using the row of
+// the feet just behind it and the virtual fence (start line raised along the posts' lean).
+const MW=320,MT=22,mc2=document.createElement('canvas'),mx3=mc2.getContext('2d',{willReadFrequently:true});
+function motionFrame(L,t,rate){const W2=MW,H2=Math.round(MW*v.videoHeight/v.videoWidth);
+  if(mc2.width!==W2||mc2.height!==H2){mc2.width=W2;mc2.height=H2;L.bg2=null}
+  mx3.drawImage(v,0,0,W2,H2);const d=mx3.getImageData(0,0,W2,H2).data,n=W2*H2,cur=new Float32Array(n);
+  for(let i=0;i<n;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
+  if(!L.bg2){L.bg2=cur;L.hist=[];return}const bg=L.bg2;
+  const cnt=new Uint16Array(W2),bot=new Int16Array(W2).fill(-1),top=new Int16Array(W2).fill(-1);
+  for(let y=0;y<H2;y++){const o=y*W2;for(let x=0;x<W2;x++)if(Math.abs(cur[o+x]-bg[o+x])>MT){cnt[x]++;bot[x]=y;if(top[x]<0)top[x]=y}}
+  const need=Math.max(3,Math.round(H2*0.035)),on=x=>cnt[x]>=need,runs=[];
+  // the feet: a little way up from the lowest changed pixel, so a few stray pixels near the bottom don't count
+  for(let x=0;x<W2;x++){if(!on(x))continue;const want=Math.max(2,Math.round(cnt[x]*0.08));let c=0;
+    for(let y=bot[x];y>=0;y--){if(Math.abs(cur[y*W2+x]-bg[y*W2+x])>MT&&++c>=want){bot[x]=y;break}}}
+  for(let i=0;i<n;i++)bg[i]+=(cur[i]-bg[i])*rate;
+  for(let x=0;x<W2;){if(!on(x)){x++;continue}let x1=x,gap=0;for(let k=x+1;k<W2;k++){if(on(k)){x1=k;gap=0}else if(++gap>3)break}
+    // trim thin bits off the ends (small flickers next to a dog), keeping anything at least a fifth as tall as the run
+    let mx=0;for(let k=x;k<=x1;k++)mx=Math.max(mx,cnt[k]);const keep=k=>cnt[k]>=Math.max(need,mx*0.2);const xs=x,xe=x1;
+    while(x<x1&&!keep(x))x++;while(x1>x&&!keep(x1))x1--;
+    let px=0;for(let k=x;k<=x1;k++)if(on(k))px+=cnt[k];
+    if(x1-x>=3&&px>=W2*H2*0.002)runs.push({x0:x,x1,cnt:Array.from(cnt.subarray(x,x1+1)),bot:Array.from(bot.subarray(x,x1+1)),top:Array.from(top.subarray(x,x1+1))});
+    x=Math.max(x1,xe)+1}
+  L.hist.push({t,runs,W2,H2});while(L.hist.length&&L.hist[0].t<t-2)L.hist.shift()}
+// where a run's end is, in metres from the start line (plus = run-back side), using the feet just behind that end
+function frontM(r,end,g,W2,H2){const back=Math.max(3,Math.round((g.pxPerM||W2/8)*0.5)),idx=end===1?r.x1-r.x0:0,
+    ks=end===1?[Math.max(0,idx-back),idx]:[0,Math.min(r.x1-r.x0,back)];
+  // feet row: well down the bottoms of the columns just behind the nose (not the single lowest, which can be a stray)
+  const bs=[];for(let k=ks[0];k<=ks[1];k++)if(r.bot[k]>=0)bs.push(r.bot[k]);bs.sort((a,b)=>a-b);const yf=bs.length?bs[Math.floor(bs.length*0.75)]:0;
+  const xe=end===1?r.x1+1:r.x0,yn=r.top[idx]>=0?(r.top[idx]+r.bot[idx])/2:yf,vpy=(calib.vpy||1e6)*H2;
+  const xg=xe+(W2/2-xe)*(yf-yn)/Math.max(1,vpy-yn),pp=g.ppmAt(yf);
+  return pp?{d:-g.course*(xg-g.lx(yf))/pp,x:xe,yf,yn}:null}
+function motionSolve(hist){if(hist.length<4)return {ok:false,why:'Too few frames.'};
+  const W2=hist[0].W2,H2=hist[0].H2,g=geom(calib,W2,H2),so=-g.course,si=g.course; // so/si: x direction of outgoing/incoming travel
+  const outS=[],incS=[];let maxGap=0;
+  for(let i=1;i<hist.length;i++){const a=hist[i-1],b=hist[i];maxGap=Math.max(maxGap,b.t-a.t);
+    for(const r of b.runs){let best=null,bo=0;for(const q of a.runs){const o=Math.min(r.x1,q.x1)-Math.max(r.x0,q.x0);if(o>bo){bo=o;best=q}}
+      if(!best)continue;
+      const endO=so>0?1:0,endI=si>0?1:0,ex=(rr,e)=>e===1?rr.x1:rr.x0;
+      if((ex(r,endO)-ex(best,endO))*so>1.5){const f=frontM(r,endO,g,W2,H2);if(f)outS.push({t:b.t,...f})}
+      if((ex(r,endI)-ex(best,endI))*si>1.5){const f=frontM(r,endI,g,W2,H2);if(f)incS.push({t:b.t,...f})}}}
+  // keep the fronts that line up into one steady run (3 to 15 m/s) in the right direction
+  const line=(S,sg)=>{let best=null;for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++){const dt=S[j].t-S[i].t;if(dt<0.02)continue;
+      const k=(S[j].d-S[i].d)/dt;if(k*sg<3||k*sg>15)continue;const inl=S.filter(p=>Math.abs(S[i].d+k*(p.t-S[i].t)-p.d)<0.25);
+      if(!best||inl.length>best.length)best=inl}return best&&(best.length>=3||(best.length===2&&Math.abs(best[1].t-best[0].t)<=0.2))?best:null};
+  const O=line(outS,1),I=line(incS,-1);
+  if(!O)return {ok:false,why:'The outgoing dog was not followed across the line.',nOut:outS.length,nInc:incS.length};
+  if(!I)return {ok:false,why:'The incoming dog was not followed.',nOut:outS.length,nInc:incS.length};
+  // when the outgoing nose broke the fence: between the last sighting short of it and the first past it,
+  // or from the nearest sightings if the post hid it
+  const fitAt=(P,t)=>{const n=P.length,mt=P.reduce((s,p)=>s+p.t,0)/n,md=P.reduce((s,p)=>s+p.d,0)/n;let a=0,b=0;P.forEach(p=>{a+=(p.t-mt)*(p.d-md);b+=(p.t-mt)**2});const k=b?a/b:0;return {k,at:t=>md+k*(t-mt)}};
+  const near=(P,t,n)=>P.slice().sort((p,q)=>Math.abs(p.t-t)-Math.abs(q.t-t)).slice(0,n);
+  let pre=null,post=null;for(const p of O){if(p.d<=0)pre=p;else if(!post)post=p}
+  let tOut;if(pre&&post&&post.t-pre.t<=0.25)tOut=pre.t+(post.t-pre.t)*(-pre.d)/(post.d-pre.d);
+  else{const f=fitAt(near(O,(pre||post).t,4),0);if(f.k<=0)return {ok:false,why:'Could not time the outgoing dog at the line.'};tOut=(pre||post).t+(0-f.at((pre||post).t))/f.k}
+  const oGap=Math.min(...O.map(p=>Math.abs(p.t-tOut))),allow=0.15+Math.min(maxGap,0.1);
+  if(oGap>allow)return {ok:false,why:'The outgoing dog was not seen near the line.'};
+  if(!I.some(p=>Math.abs(p.t-tOut)<=0.1+Math.min(maxGap,0.1)))return {ok:false,why:'The incoming dog was not in view when the outgoing dog crossed.'};
+  const nI=near(I,tOut,4),fI=fitAt(nI,tOut),dInc=fI.at(tOut);
+  let tInc=null;{const f=fitAt(near(I,tOut,6),0);if(f.k<0)tInc=tOut+(0-f.at(tOut))/f.k}
+  const pO=near(O,tOut,1)[0],pI=near(I,tOut,1)[0];
+  return {ok:true,tOut,tInc,dInc,hidden:oGap>0.06,W2,H2,g,outPt:pO,incPt:pI,O,I,nOut:outS.length,nInc:incS.length}}
+async function analyseMotion(at,clip){const L=live;if(!L)return;
+  try{const hist=L.hist.filter(h=>h.t>=at-0.8&&h.t<=at+0.6),res=motionSolve(hist);
+    if(L.file){dlog('  movement: '+hist.length+' frames, '+(res.nOut||0)+' outgoing and '+(res.nInc||0)+' incoming front sightings');
+      dlog(res.ok?('  outgoing nose at the line '+res.tOut.toFixed(3)+' s'+(res.hidden?' (behind the post, worked out)':'')+', incoming nose '+(res.dInc>=0?'still ':'already over by ')+Math.abs(res.dInc).toFixed(2)+' m'+(res.dInc>=0?' from the line':'')):('  '+res.why));
+      if(window.__dbg)window.__dbg.push({oP:res.outPt,iP:res.incPt,O:(res.O||[]).map(p=>[+p.t.toFixed(3),+p.d.toFixed(2)]),I:(res.I||[]).map(p=>[+p.t.toFixed(3),+p.d.toFixed(2)])})}
+    if(!res.ok||live!==L)return;
+    const n=L.race.length+1,leg=PASS(n),e={leg,gap:res.tInc!=null?res.tOut-res.tInc:0,note:res.hidden?'outgoing dog hidden at the line':'',late:res.dInc};show(e);
+    let fi=clip.findIndex(f=>f.t>=res.tOut-0.004);if(fi<0)fi=clip.length-1;const f=clip[fi];
+    const img=f.img||f.cv.getContext('2d').getImageData(0,0,f.cv.width,f.cv.height);
+    L.race.push({img:photoM(img,res,e),e,n});
+    dlog('  RECORDED '+leg+': '+judge(e).word+' '+fmtS(judge(e).d));say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
+    if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
+  }catch(err){say((err&&err.message)||'Could not measure that pass.')}
+  finally{clip.forEach(f=>{f.keep=false;if(f.cv&&L.pool&&L.pool.length<120)L.pool.push(f.cv)})}}
+// the photo: lines, plus a solid upright at each dog's nose (red: outgoing, amber: incoming) at the moment of the cross
+function photoM(img,res,e){const W=img.width,H=img.height,sx=W/res.W2,sy=H/res.H2,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W;c.height=H;x.putImageData(img,0,0);
+  const j=judge(e),col=j.cls==='early'?'#ff596b':j.cls==='tight'?'#3be5a2':'#ffcc70';
+  x.lineWidth=3;x.setLineDash([10,6]);x.strokeStyle='#ffcc70';x.beginPath();x.moveTo(xAt(calib.s,0)*W,0);x.lineTo(xAt(calib.s,1)*W,H);x.stroke();
+  if(calib.f){x.strokeStyle='#fff';x.beginPath();x.moveTo(xAt(calib.f,0)*W,0);x.lineTo(xAt(calib.f,1)*W,H);x.stroke()}x.setLineDash([]);
+  const vpy=(calib.vpy||1e6)*H,mark=(xf,yf,yn,cl)=>{const k=(yf-yn)/Math.max(1,vpy-yn),xn=(xf-W/2*k)/(1-k);x.lineWidth=6;x.strokeStyle=cl;x.beginPath();x.moveTo(xf,yf);x.lineTo(xn,yn);x.stroke()};
+  // outgoing: on the line at its feet row; incoming: where its nose was at that moment
+  {const p=res.outPt,yf=p.yf*sy,yn=Math.max(0,p.yn*sy-H*0.06);mark(xAt(calib.s,yf/H)*W,yf,yn,'#ff6a5e')}
+  {const p=res.incPt,yf=p.yf*sy,yn=Math.max(0,p.yn*sy-H*0.06),pp=geom(calib,W,H).ppmAt(yf)||1;mark(xAt(calib.s,yf/H)*W-geom(calib,W,H).course*res.dInc*pp,yf,yn,'#ffcc70')}
+  const bh=Math.round(H*.2);x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,H-bh,W,bh);
+  x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px system-ui,sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
+  x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px system-ui,sans-serif';x.textAlign='right';x.fillText(e.leg,W-12,H-bh/2);
+  return c.toDataURL('image/jpeg',0.85)}
 const SW=160,mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willReadFrequently:true});
 const raceBtn=$('raceBtn');
 raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
-  if(!live.racing){try{measureLean()}catch(e){}Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
+  if(!live.racing){try{measureLean()}catch(e){}Object.assign(live,{racing:true,race:[],buf:[],bg:null,bg2:null,hist:[],n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
     raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('diagTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.';
-    if(live.file){v.currentTime=0;v.playbackRate=+$('vidRate').value;v.play();dlog('race started, playing at '+$('vidRate').selectedOptions[0].text.toLowerCase())}}
+    if(live.file){v.currentTime=0;dlog('race started, playing at '+$('vidRate').selectedOptions[0].text.toLowerCase());if($('vidRate').value==='step')stepVideo();else{v.playbackRate=+$('vidRate').value;v.play()}}}
   else endRace()};
 async function analyseClip(clip){const L=live;if(!L)return;
   const raw=clip;clip=[];for(const f of raw){if(f.img){clip.push(f);continue}clip.push({t:f.t,img:f.cv.getContext('2d').getImageData(0,0,f.cv.width,f.cv.height)});if(L.pool&&L.pool.length<120)L.pool.push(f.cv)}

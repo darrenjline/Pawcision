@@ -2,6 +2,14 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.14.0 (20 Dec 2026)
+- **No more dog recognition (Daz's call: anything moving across the start line is a dog).** The app now works only from movement. Each frame is compared with the empty scene; each moving front is followed, and its direction says which dog it is: heading for the run-back = outgoing nose, heading for the boxes = incoming nose. The pass is measured where the incoming nose is at the moment the outgoing nose breaks the start line (the line raised to nose height along the posts' lean). If the near post hides the outgoing nose right at the line, its crossing is worked out from just before and after (within 0.15 s), as before.
+- Much lighter on the phone: the detector (about 5 MB) is no longer downloaded or run, so many more frames a second get looked at.
+- Results on Daz's clips at normal speed: 22138/22139 about +0.35 m late; 22170 about +1.7 m late; the 22159 screen recording now records **both** crossings (about +1.6 m late, and a near nose-to-nose pass).
+- Photo marks: a red upright where the outgoing nose meets the line, an amber upright at the incoming nose.
+- If the picture near the line stays changed for over 3 seconds (light change, phone nudged, people standing there), the app learns the empty scene again rather than checking over and over.
+- "Test with a video" has a new speed, "Every frame (slower than real time)", which shows what the measuring does with a full 60 frames a second. The log also shows how many frames a second the phone managed.
+
 ## 0.13.4 (20 Dec 2026)
 - **Safer frame grab.** In 0.13.2 frames were grabbed a new way to save time. On Daz's phone that seems to have produced pictures the dog finder couldn't use (clip 22170: dogs found in 0 of 30 frames). Frames are now copied the same tried way as before, but each into its own small picture, which is still cheaper than before.
 - **Photo moment:** the photo is the first frame taken after the outgoing dog's nose crosses, so its nose is just over the line rather than just short of it.

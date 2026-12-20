@@ -40,7 +40,8 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 - **Both dogs must be in view:** a pass is recorded only when the outgoing dog is seen crossing the start line and the incoming dog is in the picture at that moment.
 - Every crossover is captured until End race is pressed, including extra ones when faulted dogs are re-run. Passes are numbered 1, 2, 3, 4, 5… The final outgoing dog has no next dog, so it has no crossover.
 - **No video is kept.** Only the last 1.5 seconds of frames are held in memory while racing, plus one photo per pass.
-- **Everything runs on the phone.** The dog detector (COCO-SSD on TensorFlow.js) is stored with the app, and no pictures are uploaded anywhere.
+- **Everything runs on the phone.** No pictures are uploaded anywhere.
+- **How a crossover is measured (since 0.14.0):** there is no dog recognition. Anything moving across the start line is a dog. The app compares each frame with the empty scene, follows each moving front, and works out which way it is heading: towards the run-back is the outgoing dog's nose, towards the boxes is the incoming dog's nose. When the outgoing nose breaks the start line (raised to nose height along the posts' lean), the incoming nose's distance from the line is the result.
 - **The 5 ft line sets the scale.** The gap between the start line and the 5 ft line is what turns pixels into metres, so place it carefully.
 - **Zoom:** the camera always opens at its widest. A "Zoom out" slider only appears on phones that let a web page go wider than 1×. Some phones, such as the Galaxy Fold, keep their ultra-wide lens for their own camera app, so a web app can't use it.
 - **Switch lens** appears only when the phone offers more than one back camera to the browser.
@@ -57,5 +58,3 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 - `sw.js`: keeps the app on the phone for offline use. The cache name is bumped with each release.
 - `pawcision.webmanifest`, `pawcision-star-*.png`: install settings and app icon.
 - `sirius-logo*.png`: Sirius Racing Technologies logo.
-- `lib/`: TensorFlow.js and COCO-SSD.
-- `model/`: the detector's weights, stored as text files.
