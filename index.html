@@ -128,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.13.1</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.13.2</p>
 </main>
 
 
@@ -320,9 +320,11 @@ function solve(frames,c,W,H,step=STEP){
   // the incoming dog must be in the picture when the outgoing dog crosses, not guessed from far away
   // Filmed from the side, the near post usually hides the outgoing dog's nose right at the line. Like scrubbing the
   // video by eye, its crossing is then worked out from where it is seen just before and/or just after the post,
-  // as long as it is seen within 0.15 s of the crossing. Such passes are marked "outgoing dog hidden at the line".
+  // as long as it is seen within 0.15 s of the crossing (plus one skipped-frame gap). Such passes are marked "outgoing dog hidden at the line".
   const outGap=Math.min(...out.t.pts.map(p=>Math.abs(p.t-out.tc)));
-  if(outGap>0.15)return {ok:false,tracks,g,inc,out,why:'The outgoing dog was not seen near the line.'};
+  // a phone that is busy can skip frames, so the allowance also covers the biggest frame gap near the crossing
+  const ts=frames.map(f=>f.t).filter(t=>Math.abs(t-out.tc)<0.3).sort((a,b)=>a-b);let hole=0;for(let i=1;i<ts.length;i++)hole=Math.max(hole,ts[i]-ts[i-1]);
+  if(outGap>0.15+Math.min(hole,0.1))return {ok:false,tracks,g,inc,out,why:'The outgoing dog was not seen near the line.'};
   out.hidden=outGap>0.06;
   if(!inc.t.pts.some(p=>Math.abs(p.t-out.tc)<=0.1))return {ok:false,tracks,g,inc,out,why:'The incoming dog was not in view when the outgoing dog crossed.'};
   // where the incoming nose was when the outgoing (returning) nose crossed the line.
@@ -400,6 +402,8 @@ $('vidFile').onchange=async()=>{const f=$('vidFile').files[0];if(!f)return;$('vi
   getModel().catch(e=>say(e.message));
   const tick=()=>{if(!live||!live.file)return;liveFrame();draw();v.requestVideoFrameCallback(tick)};v.requestVideoFrameCallback(tick);setTimeout(draw,300)};
 v.addEventListener('ended',()=>{if(live&&live.file&&live.racing){dlog('video finished');endRace()}});
+// hidden: tap the version number to show or hide the video-test log (for diagnosis only)
+$('ver').onclick=()=>{const d=$('diag');if(d.textContent)d.hidden=!d.hidden};
 $('backLive').onclick=()=>{v.pause();if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()}live=null;$('backLive').hidden=true;$('diag').hidden=true;$('gallery').hidden=true;startLive()};
 // zoom and lens: Chrome on Android lets a page set the camera's zoom, and lists each back lens as its own camera.
 // Lenses and zoom ranges differ between phones; whatever this phone offers is shown.
@@ -448,10 +452,12 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   if(TK.ref){if(TK.vw!==W||TK.vh!==H){unlockAll();say('The camera view changed, so the lines were unlocked. Check them and lock them again.')}
     else if(t-TK.last>0.08){TK.last=t;if(tkStep()){applyLocks();draw();L.bg=null}}}
   if(!L.racing)return;
-  bx2.drawImage(v,0,0,BW,bh);
-  const img=bx2.getImageData(0,0,BW,bh);L.buf.push({t,img});while(L.buf.length&&L.buf[0].t<t-1.5)L.buf.shift();
+  // frames are grabbed as GPU pictures (cheap, so a busy phone skips fewer frames) and only turned into pixels
+  // if they end up being checked for dogs
+  const bmp=createImageBitmap(v,{resizeWidth:BW,resizeHeight:bh,resizeQuality:'low'}).catch(()=>null);
+  L.buf.push({t,bmp});while(L.buf.length&&L.buf[0].t<t-1.5){const o=L.buf.shift();if(!o.keep)o.bmp.then(b=>b&&b.close())}
   const sw=SW,sh=Math.round(sw*bh/BW);if(mc.width!==sw||mc.height!==sh){mc.width=sw;mc.height=sh;L.bg=null}
-  mx2.drawImage(bc,0,0,sw,sh);const d=mx2.getImageData(0,0,sw,sh).data,cur=new Float32Array(sw*sh);
+  mx2.drawImage(v,0,0,sw,sh);const d=mx2.getImageData(0,0,sw,sh).data,cur=new Float32Array(sw*sh);
   for(let i=0;i<sw*sh;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
   if(!L.bg){L.bg=cur;L.n=0;return}L.n++;
   const g=geom(calib,sw,sh),w=Math.max(4,Math.min(sw*.2,g.pxPerM?1.5*g.pxPerM:sw*.12)),cs=g.course,bg=L.bg,big=(a,b)=>Math.abs(a-b)>25?1:0;
@@ -461,7 +467,7 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   if(lvl<0.5){L.base.a=L.base.a*.98+ma*.02;L.base.b=L.base.b*.98+mb*.02}
   if(L.file){L.maxLvl=Math.max(L.maxLvl||0,lvl);if(!L.lvlT||t-L.lvlT>=1){if(L.lvlT)dlog('line activity '+(L.maxLvl).toFixed(2)+' (needs 1.00 to check for a crossover)');L.lvlT=t;L.maxLvl=0}}
   if(lvl>=1&&t>L.cool&&!L.trig){L.trig=t;dlog('movement on both sides of the line: checking for dogs')}
-  if(L.trig&&t>L.trig+0.5){const at=L.trig;L.trig=null;L.cool=at+1.2;const clip=L.buf.filter(f=>f.t>=at-0.8);L.busy++;L.chain=(L.chain||Promise.resolve()).then(()=>analyseClip(clip)).finally(()=>{L.busy--;if(L.ending&&!L.busy)showGallery()})}}
+  if(L.trig&&t>L.trig+0.5){const at=L.trig;L.trig=null;L.cool=at+1.2;const clip=L.buf.filter(f=>f.t>=at-0.8);clip.forEach(f=>f.keep=true);L.busy++;L.chain=(L.chain||Promise.resolve()).then(()=>analyseClip(clip)).finally(()=>{L.busy--;if(L.ending&&!L.busy)showGallery()})}}
 const SW=160,mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willReadFrequently:true});
 const raceBtn=$('raceBtn');
 raceBtn.onclick=()=>{if(!live)return;
@@ -472,7 +478,9 @@ raceBtn.onclick=()=>{if(!live)return;
     $('liveState').textContent='Race on. Watching the line for changeovers.';
     if(live.file){v.currentTime=0;v.playbackRate=+$('vidRate').value;v.play();dlog('race started, playing at '+$('vidRate').selectedOptions[0].text.toLowerCase())}}
   else endRace()};
-async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
+async function analyseClip(clip){const L=live;if(!L)return;
+  const raw=clip;clip=[];for(const f of raw){if(f.img){clip.push(f);continue}const b=await f.bmp;if(!b)continue;bx2.drawImage(b,0,0);clip.push({t:f.t,img:bx2.getImageData(0,0,b.width,b.height)});b.close()}
+  if(clip.length<5)return;
   try{const m=await getModel(),W=clip[0].img.width,H=clip[0].img.height;
     const dt=(clip[clip.length-1].t-clip[0].t)/(clip.length-1),k=Math.max(1,Math.round(0.05/dt));
     // The detector shrinks each picture to 300 pixels across, so dogs far from the line edge of a wide picture end up

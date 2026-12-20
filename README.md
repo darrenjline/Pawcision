@@ -48,7 +48,7 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 
 ## Testing with a saved video (temporary)
 
-**Test with a video** plays a saved race video through the same steps as the live camera. Use it to check why a crossover was or wasn't picked up; the results show as photos, just like a live race. Set the lines on the first frame, choose a speed, and press Start race. Press **Back to live camera** when you're finished.
+**Test with a video** plays a saved race video through the same steps as the live camera. Use it to check why a crossover was or wasn't picked up; the results show as photos, just like a live race. Tap the version number at the bottom to show or hide a diagnostic log. Set the lines on the first frame, choose a speed, and press Start race. Press **Back to live camera** when you're finished.
 
 ## Files
 
