@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.13.3 (20 Dec 2026)
+- "Test with a video" now plays at normal speed by default (it was half speed).
+
 ## 0.13.2 (20 Dec 2026)
 - **Fewer missed crossovers.** Daz's 3-second clip stopped recording in 0.13.1. That wasn't caused by the photo change: the same clip recorded on some runs and not others, because a busy phone skipped too many frames while racing. Frames are now grabbed in a much cheaper way, so fewer are skipped. On the test machine the clip now records 4 runs out of 5 (it was about 1 in 3).
 - When frames are skipped, the "outgoing dog hidden by the post" allowance (0.15 s) now also covers the gap between frames.
