@@ -128,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.4</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.5</p>
 </main>
 
 
@@ -298,7 +298,9 @@ function solve(frames,c,W,H,step=STEP){
       lone.out={tc:out.tc,edgeM:pp?Math.abs(edge-g.lx(y))/pp:null,edgeRB:pp?Math.abs((W-edge)-g.lx(y))/pp:null}}
     return {ok:false,tracks,g,inc,out,lone,why:!inc&&!out?'Could not follow either dog to the line.':!inc?'Could not follow the incoming dog to the line.':'Could not follow the outgoing dog to the line.'}}
   // the incoming dog must be in the picture when the outgoing dog crosses, not guessed from far away
-  if(!inc.t.pts.some(p=>Math.abs(p.t-out.tc)<=0.15))return {ok:false,tracks,g,inc,out,why:'The incoming dog was not in view when the outgoing dog crossed.'};
+  // the outgoing dog must actually be seen at the line (a detection within 0.06 s of its crossing), not guessed
+  if(!out.t.pts.some(p=>Math.abs(p.t-out.tc)<=0.06))return {ok:false,tracks,g,inc,out,why:'The outgoing dog was not seen at the line.'};
+  if(!inc.t.pts.some(p=>Math.abs(p.t-out.tc)<=0.1))return {ok:false,tracks,g,inc,out,why:'The incoming dog was not in view when the outgoing dog crossed.'};
   // where the incoming nose was when the outgoing (returning) nose crossed the line.
   // s>0 means the incoming dog was already over the line: early, so it is shown as minus.
   const nearI=inc.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc)).slice(0,6),f=fit(nearI);
@@ -313,6 +315,14 @@ const ANIMALS=new Set(['dog','cat','bear','bird','horse','sheep','cow','teddy be
 function dogBoxes(d){const k=[];d.filter(x=>ANIMALS.has(x.class)).sort((a,b)=>b.score-a.score).forEach(x=>{
   const iou=(a,b)=>{const x1=Math.max(a[0],b[0]),y1=Math.max(a[1],b[1]),x2=Math.min(a[0]+a[2],b[0]+b[2]),y2=Math.min(a[1]+a[3],b[1]+b[3]),i=Math.max(0,x2-x1)*Math.max(0,y2-y1);return i/(a[2]*a[3]+b[2]*b[3]-i)};
   if(k.every(y=>iou(x.bbox,y)<0.4))k.push(x.bbox)});return k}
+// The detector shrinks each picture to 300 pixels across, so dogs in a wide picture end up small. Besides the whole
+// frame, a square around the start line is checked too, where the dogs appear bigger.
+const dcc=document.createElement('canvas'),dcx=dcc.getContext('2d',{willReadFrequently:true});
+async function detectDogs(m,img){const iw=img.width,ih=img.height,boxes=await m.detect(img,10,0.2);
+  const side=Math.min(iw,ih),lxm=xAt(calib.s,.5)*iw,x0=Math.round(Math.min(iw-side,Math.max(0,lxm-side/2)));
+  if(side<iw){if(dcc.width!==iw||dcc.height!==ih){dcc.width=iw;dcc.height=ih}dcx.putImageData(img,0,0);
+    (await m.detect(dcx.getImageData(x0,0,side,side),10,0.2)).forEach(d=>boxes.push({...d,bbox:[d.bbox[0]+x0,d.bbox[1],d.bbox[2],d.bbox[3]]}))}
+  return dogBoxes(boxes)}
 let model=null;
 async function getModel(){if(model)return model;
   if(!window.cocoSsd||!window.tf)throw new Error('The detector did not load. Check your connection and reload.');
@@ -441,7 +451,9 @@ raceBtn.onclick=()=>{if(!live)return;
 async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
   try{const m=await getModel(),W=clip[0].img.width,H=clip[0].img.height;
     const dt=(clip[clip.length-1].t-clip[0].t)/(clip.length-1),k=Math.max(1,Math.round(0.05/dt));
-    const det=new Map(),run=async i=>{if(det.has(i))return;det.set(i,dogBoxes(await m.detect(clip[i].img,10,0.2)))};
+    // The detector shrinks each picture to 300 pixels across, so dogs far from the line edge of a wide picture end up
+    // tiny. Besides the whole frame, a square around the start line is checked too, where the dogs appear bigger.
+    const det=new Map(),run=async i=>{if(det.has(i))return;det.set(i,await detectDogs(m,clip[i].img))};
     const frs=()=>[...det.keys()].sort((a,b)=>a-b).map(i=>({t:clip[i].t,i,boxes:det.get(i)}));
     for(let i=0;i<clip.length;i+=k)await run(i);                                   // quick look, about 20 frames a second
     let res=solve(frs(),calib,W,H,k*dt);
@@ -464,8 +476,10 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     if(!res.ok||live!==L)return;
     const n=L.race.length+1,leg=PASS(n),e=passEntry(res,leg);show(e);
     // of the frames either side of the crossing, use the least blurred for the photo
-    const c0=near(res.out.tc);let fi=c0,best=-1;
-    for(let i=Math.max(0,c0-1);i<=Math.min(clip.length-1,c0+1);i++){const sh=sharp(clip[i].img);if(sh>best){best=sh;fi=i}}
+    // the photo: a frame where both dogs were found, as close as possible to the outgoing dog's crossing
+    const both=res.out.t.pts.map(p=>p.t).filter(t=>res.inc.t.pts.some(q=>Math.abs(q.t-t)<1e-6));
+    const tPhoto=both.length?both.reduce((a,t)=>Math.abs(t-res.out.tc)<Math.abs(a-res.out.tc)?t:a):res.out.tc;
+    const c0=near(tPhoto);let fi=c0;
     await run(fi);L.race.push({img:photo(clip[fi].img,det.get(fi),res,e,n),e,n});
     dlog('  RECORDED '+leg+': '+judge(e).word+' '+fmtS(judge(e).d));say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
     if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
@@ -536,7 +550,7 @@ setUnits(units);lineUi();
 $('lockS').onclick=()=>toggleLock('s');$('lockF').onclick=()=>toggleLock('f');lockUi();
 // the camera starts by itself; the button only appears if it fails (permission refused, camera busy)
 startLive();
-window.__xg={dogBoxes,setModel:m=>{model=m},analyseClip,get live(){return live},fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
+window.__xg={dogBoxes,detectDogs,setModel:m=>{model=m},analyseClip,get live(){return live},fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
 });
 </script>
 </body>

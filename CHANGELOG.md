@@ -2,6 +2,11 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.12.5 (20 Dec 2026)
+- No more guessing: a pass is recorded only when the outgoing dog is actually detected at the start line, within 0.06 seconds of its nose crossing. The incoming dog must be detected within 0.1 seconds of that moment.
+- The photo is always a frame where both dogs were found, as close as possible to the outgoing dog's crossing.
+- Dogs are looked for twice in each frame: once in the whole picture, and once in a square around the start line, where they appear bigger to the detector.
+
 ## 0.12.4 (20 Dec 2026)
 - A pass is only recorded when the outgoing dog is seen crossing the start line **and** the incoming dog is in the picture at that moment. Nothing is recorded when only one dog is in view.
 - Removed the "incoming dog out of view" estimates added in 0.10.0 and 0.10.2, because they produced false passes (such as +6.7 ft with only one dog in shot).
