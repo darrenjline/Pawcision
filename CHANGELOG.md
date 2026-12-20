@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.12.3 (20 Dec 2026)
+- More accurate with slanted lines: each dog is now compared with the start line at the row of its feet, which is on the floor directly under the dog, instead of the middle of the dog. A nose is up in the air, so from a raised camera angle it appears higher in the picture than the floor spot below it.
+
 ## 0.12.2 (20 Dec 2026)
 - Fixed the photo caption showing "Pass 1 · Pass 1".
 - The video test log now also shows the exact moment each dog's nose reached the line.

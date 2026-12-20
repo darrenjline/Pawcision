@@ -128,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.2</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.3</p>
 </main>
 
 
@@ -265,6 +265,7 @@ function sideOcc(g,cur,ref,w,h,sw,side,test){let on=0,n=0;
     for(let x=Math.max(0,Math.round(a));x<=Math.min(w-1,Math.round(b));x++){const i=y*w+x;on+=test(cur[i],ref[i]);n++}}return n?on/n:0}
 
 // track dogs across frames and find when each nose reaches the line
+const ft=p=>p.b[1]+p.b[3];
 function solve(frames,c,W,H,step=STEP){
   const g=geom(c,W,H), tracks=[];
   frames.forEach((f,fi)=>{const used=new Set();
@@ -272,7 +273,11 @@ function solve(frames,c,W,H,step=STEP){
       tracks.forEach(t=>{if(used.has(t)||fi-t.lastI>6)return;const p=t.pts[t.pts.length-1];const d=Math.hypot(p.cx-cxp,(p.cy-cyp)*1.5);if(d<bd){bd=d;best=t}});
       if(!best){best={pts:[],lastI:fi};tracks.push(best)}used.add(best);best.lastI=fi;best.pts.push({t:f.t,cx:cxp,cy:cyp,b:bx})})});
   // s: how far the nose is past the line, in px, positive once over
-  const lead=(p,dir)=>{const ly=g.lx(p.cy);return dir>0?(p.b[0]+p.b[2]-ly):(ly-p.b[0])};
+  // The lines are drawn on the floor, but a nose is up in the air. Seen from above at an angle, a point in the air
+  // appears higher in the picture than the floor spot below it, where a slanted line is in a different place.
+  // So the line is looked up at the row of the dog's feet (bottom of its box), which is on the floor directly
+  // below the dog, not at the middle of the box. ft(p) is that row.
+  const lead=(p,dir)=>{const ly=g.lx(ft(p));return dir>0?(p.b[0]+p.b[2]-ly):(ly-p.b[0])};
   function fit(pts){const n=pts.length,mt=pts.reduce((s,p)=>s+p.t,0)/n,ms=pts.reduce((s,p)=>s+p.s,0)/n;
     let num=0,den=0;pts.forEach(p=>{num+=(p.t-mt)*(p.s-ms);den+=(p.t-mt)**2});const k=den?num/den:0;return {k,at:t=>ms+k*(t-mt)}}
   function cross(t,dir){const pts=t.pts.map(p=>({t:p.t,s:lead(p,dir)}));
@@ -288,14 +293,14 @@ function solve(frames,c,W,H,step=STEP){
       .map(t=>Object.assign({t,dir},cross(t,dir)||{})).filter(x=>x.tc!=null).sort((x,y)=>y.t.pts.length-x.t.pts.length)[0]};
   const inc=cand('in'), out=cand('out');
   if(!inc||!out){const lone={};
-    if(inc){const fI=fit(inc.pts.slice(-8)),y=inc.t.pts[inc.t.pts.length-1].cy,pp=g.ppmAt(y);lone.inc={tc:inc.tc,mps:pp?Math.abs(fI.k)/pp:null}}
-    if(out){const yp=out.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],y=yp.cy,pp=g.ppmAt(y),edge=g.course>0?W:0;
+    if(inc){const fI=fit(inc.pts.slice(-8)),y=ft(inc.t.pts[inc.t.pts.length-1]),pp=g.ppmAt(y);lone.inc={tc:inc.tc,mps:pp?Math.abs(fI.k)/pp:null}}
+    if(out){const yp=out.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],y=ft(yp),pp=g.ppmAt(y),edge=g.course>0?W:0;
       lone.out={tc:out.tc,edgeM:pp?Math.abs(edge-g.lx(y))/pp:null,edgeRB:pp?Math.abs((W-edge)-g.lx(y))/pp:null}}
     return {ok:false,tracks,g,inc,out,lone,why:!inc&&!out?'Could not follow either dog to the line.':!inc?'Could not follow the incoming dog to the line.':'Could not follow the outgoing dog to the line.'}}
   // where the incoming nose was when the outgoing (returning) nose crossed the line.
   // s>0 means the incoming dog was already over the line: early, so it is shown as minus.
   const nearI=inc.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc)).slice(0,6),f=fit(nearI);
-  const yp=inc.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],yRef=yp?yp.cy:H/2;
+  const yp=inc.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],yRef=yp?ft(yp):H/2;
   return {ok:true,tracks,g,inc,out,yRef,ppm:g.ppmAt(yRef),latePx:-f.at(out.tc),gapV:out.tc-inc.tc,est:inc.est||out.est,speedPx:f.k}}
 
 // A running dog is motion-blurred, and the detector often names it a cat, bear, bird, horse or sheep instead of a dog
