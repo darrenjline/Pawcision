@@ -129,7 +129,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.1</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.2</p>
 </main>
 
 
@@ -464,10 +464,10 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
   // each frame is copied into a small picture of its own (cheap, so a busy phone skips fewer frames); the pixels are
   // only read out if the frame ends up being checked for dogs. Pictures are reused once they drop out of the 1.5 s.
   const pool=L.pool||(L.pool=[]);let cv=pool.pop();if(!cv||cv.width!==BW||cv.height!==bh){cv=document.createElement('canvas');cv.width=BW;cv.height=bh}
-  cv.getContext('2d').drawImage(v,0,0,BW,bh);
+  cv.getContext('2d').drawImage(v,0,0,BW,bh);L.lastCv=cv; // the video (often 4K) is shrunk once; the smaller copies below come from this one
   L.buf.push({t,cv});while(L.buf.length&&L.buf[0].t<t-1.5){const o=L.buf.shift();if(!o.keep)pool.push(o.cv)}
   const sw=SW,sh=Math.round(sw*bh/BW);if(mc.width!==sw||mc.height!==sh){mc.width=sw;mc.height=sh;L.bg=null}
-  mx2.drawImage(v,0,0,sw,sh);const d=mx2.getImageData(0,0,sw,sh).data,cur=new Float32Array(sw*sh);
+  mx2.drawImage(L.lastCv,0,0,sw,sh);const d=mx2.getImageData(0,0,sw,sh).data,cur=new Float32Array(sw*sh);
   for(let i=0;i<sw*sh;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
   if(!L.bg){L.bg=cur;L.n=0;return}L.n++;
   const g=geom(calib,sw,sh),w=Math.max(4,Math.min(sw*.2,g.pxPerM?1.5*g.pxPerM:sw*.12)),cs=g.course,bg=L.bg,big=(a,b)=>Math.abs(a-b)>25?1:0;
@@ -491,7 +491,7 @@ function liveFrame(){const W=v.videoWidth,H=v.videoHeight;if(!W)return;
 const MW=320,MT=22,mc2=document.createElement('canvas'),mx3=mc2.getContext('2d',{willReadFrequently:true});
 function motionFrame(L,t,rate){const W2=MW,H2=Math.round(MW*v.videoHeight/v.videoWidth);
   if(mc2.width!==W2||mc2.height!==H2){mc2.width=W2;mc2.height=H2;L.bg2=null}
-  mx3.drawImage(v,0,0,W2,H2);const d=mx3.getImageData(0,0,W2,H2).data,n=W2*H2,cur=new Float32Array(n);
+  mx3.drawImage(L.lastCv||v,0,0,W2,H2);const d=mx3.getImageData(0,0,W2,H2).data,n=W2*H2,cur=new Float32Array(n);
   for(let i=0;i<n;i++)cur[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
   if(!L.bg2){L.bg2=cur;L.hist=[];return}const bg=L.bg2;
   const cnt=new Uint16Array(W2),bot=new Int16Array(W2).fill(-1),top=new Int16Array(W2).fill(-1);

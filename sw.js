@@ -1,5 +1,5 @@
 // Keeps the app and the dog detector on the phone so it works at events with no signal.
-const C='pawcision-v49',FILES=['./','index.html','pawcision.webmanifest','pawcision-star-192.png','pawcision-star-512.png','sirius-logo-white.png','sirius-logo.png'];
+const C='pawcision-v50',FILES=['./','index.html','pawcision.webmanifest','pawcision-star-192.png','pawcision-star-512.png','sirius-logo-white.png','sirius-logo.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 // The page itself: try the network first so updates arrive, fall back to the saved copy offline.

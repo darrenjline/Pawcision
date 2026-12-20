@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.14.2 (20 Dec 2026)
+- **About twice as many frames a second.** Each frame of the video (often 4K) is now shrunk only once, and the small copies used for movement come from that, instead of shrinking the full 4K picture three times. On the test machine this went from about 24 to about 45 frames a second at normal speed, and clips 22138 and 22139 now give the same +0.35 m at normal speed as with every frame.
+
 ## 0.14.1 (20 Dec 2026)
 - **Feet without decimals.** Distances in feet are rounded to the nearest quarter: 3 ft, 3¼ ft, 3½ ft, 3¾ ft. Under 1 ft is still shown in inches. (The old "3.6 ft" meant 3 and 6 tenths of a foot, about 3 ft 7 in, not 3 ft 6 in.)
 - Movement tracking no longer mistakes two moving things joining up for a nose jumping forward. On the 22159 recording this had turned a near nose-to-nose pass into "late".
