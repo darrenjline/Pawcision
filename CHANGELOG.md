@@ -2,6 +2,10 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.12.2 (20 Dec 2026)
+- Fixed the photo caption showing "Pass 1 · Pass 1".
+- The video test log now also shows the exact moment each dog's nose reached the line.
+
 ## 0.12.1 (20 Dec 2026)
 Fixes from Daz's first real race clip, which recorded no crossovers:
 - **The main cause:** the dog detector was finding the dogs, but because they're blurred at full speed it often called them a cat, bear or bird, and the app only accepted "dog". Any animal now counts (people still don't, so handlers are ignored). Overlapping boxes for the same dog are merged.

@@ -128,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.1</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.2</p>
 </main>
 
 
@@ -465,6 +465,8 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
     for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}
     res=solve(frs(),calib,W,H,dt);
+    if(L.file&&res.ok){dlog('  incoming nose at the line '+res.inc.tc.toFixed(3)+' s'+(res.inc.est?' (estimated)':'')+', outgoing nose at the line '+res.out.tc.toFixed(3)+' s'+(res.out.est?' (estimated)':''));
+      if(window.__dbg)window.__dbg.push({inc:res.inc.t.pts.map(p=>[+p.t.toFixed(3),p.b.map(Math.round)]),out:res.out.t.pts.map(p=>[+p.t.toFixed(3),p.b.map(Math.round)]),W,H})}
     if(L.file){const fr=frs();dlog('  closer look: dogs found in '+fr.filter(f=>f.boxes.length).length+' of '+fr.length+' frames; '+(res.ok?'both dogs followed to the line':(res.why||'no result')))}
     if(!res.ok||live!==L)return;
     const n=L.race.length+1,leg=PASS(n),e=passEntry(res,leg);show(e);
@@ -493,7 +495,7 @@ function endRace(){const L=live;L.racing=false;if(L.file)v.pause();L.buf=[];race
   if(L.busy){L.ending=true;$('liveState').textContent='Finishing the last measurement…';return}showGallery()}
 function showGallery(){const L=live;if(!L)return;L.ending=false;const r=L.race;lastRace=r;raceStamp=new Date();
   $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No changeovers were measured this race';
-  $('shots').innerHTML=r.map(p=>'<figure><img alt="Pass '+p.n+'" src="'+p.img+'"><figcaption>Pass '+p.n+' · '+esc(p.e.leg)+' · '+judge(p.e).word+' '+fmtS(judge(p.e).d)+'</figcaption></figure>').join('');
+  $('shots').innerHTML=r.map(p=>'<figure><img alt="Pass '+p.n+'" src="'+p.img+'"><figcaption>Pass '+p.n+' · '+judge(p.e).word+' '+fmtS(judge(p.e).d)+'</figcaption></figure>').join('');
   $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0;galPos()}
 const slide=d=>{const sh=$('shots');sh.scrollTo({left:sh.scrollLeft+d*sh.clientWidth,behavior:'smooth'})};
 // swiping works natively (the photo strip scrolls sideways and snaps); this shows which photo is showing
