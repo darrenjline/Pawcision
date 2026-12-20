@@ -2,6 +2,10 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.13.1 (20 Dec 2026)
+- **Photo taken at the right moment.** The photo is now the frame where the outgoing dog's nose breaks the start line (fence), the same moment the distance is measured at. Before, it used the nearest frame where the detector had found both dogs, which with the outgoing dog hidden by the post could be a split second later, after the incoming dog had already gone over the line. The outgoing dog may be partly behind the post in the photo.
+- The diagnostic text no longer shows in "Test with a video". Only the race photos are shown.
+
 ## 0.13.0 (20 Dec 2026)
 - **Virtual fence (Daz's idea).** The start line is projected straight up into a fence, using the lean of the posts. The phone looks down at an angle, so upright posts lean in the picture, and the app now measures that lean from the posts automatically. Faint yellow uprights on the start line show the fence. Each dog's nose is judged against the fence rather than the floor line.
 - **Outgoing dog hidden by the post:** filmed from the side, the near post hides the outgoing dog's nose right at the line. The app now works out its crossing from where it's seen just before and just after the post (within 0.15 seconds), the way you would when scrubbing the video. Those passes are marked "outgoing dog hidden at the line".

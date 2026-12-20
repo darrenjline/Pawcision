@@ -128,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.13.0</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.13.1</p>
 </main>
 
 
@@ -388,14 +388,14 @@ async function startLive(devId){
   }catch(e){say('Something went wrong starting the camera view ('+((e&&e.message)||e)+'). Please send me a screenshot.');stopLive()}}
 // Video test (diagnostics): plays a saved video through exactly the same steps as the live camera, using the video's
 // own clock, and writes a log of what the app saw. Slower playback gives the phone time to check every crossover.
-function dlog(m,at){if(!live||!live.file)return;const d=$('diag');d.hidden=false;d.textContent+=(at!=null?at:(v.currentTime||0)).toFixed(2).padStart(6)+'s  '+m+'\n';d.scrollTop=d.scrollHeight}
+function dlog(m,at){if(!live||!live.file)return;const d=$('diag');d.textContent+=(at!=null?at:(v.currentTime||0)).toFixed(2).padStart(6)+'s  '+m+'\n';d.scrollTop=d.scrollHeight}
 $('vidFile').onchange=async()=>{const f=$('vidFile').files[0];if(!f)return;$('vidFile').value='';
   if(live&&live.st)live.st.getTracks().forEach(t=>t.stop());unlockAll();
   live={st:null,file:true,buf:[],racing:false,busy:0,race:[],bg:null,n:0,base:{a:0,b:0}};
   v.srcObject=null;if(v.src)URL.revokeObjectURL(v.src);v.src=URL.createObjectURL(f);v.loop=false;v.muted=true;
   await new Promise(res=>v.addEventListener('loadeddata',res,{once:true}));v.pause();v.currentTime=0;
   $('camTools').hidden=true;$('backLive').hidden=false;$('startRow').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;fitStage();
-  $('diag').hidden=false;$('diag').textContent='Video: '+f.name+' · '+v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' s\n';
+  $('diag').textContent='Video: '+f.name+' · '+v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' s\n';
   say('Video loaded. Set the lines on the first frame, then press Start race to play it through the app.',true);
   getModel().catch(e=>say(e.message));
   const tick=()=>{if(!live||!live.file)return;liveFrame();draw();v.requestVideoFrameCallback(tick)};v.requestVideoFrameCallback(tick);setTimeout(draw,300)};
@@ -499,11 +499,9 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     if(L.file){const fr=frs();dlog('  closer look: dogs found in '+fr.filter(f=>f.boxes.length).length+' of '+fr.length+' frames; '+(res.ok?'both dogs followed to the line':(res.why||'no result')))}
     if(!res.ok||live!==L)return;
     const n=L.race.length+1,leg=PASS(n),e=passEntry(res,leg);show(e);
-    // of the frames either side of the crossing, use the least blurred for the photo
-    // the photo: a frame where both dogs were found, as close as possible to the outgoing dog's crossing
-    const both=res.out.t.pts.map(p=>p.t).filter(t=>res.inc.t.pts.some(q=>Math.abs(q.t-t)<1e-6));
-    const tPhoto=both.length?both.reduce((a,t)=>Math.abs(t-res.out.tc)<Math.abs(a-res.out.tc)?t:a):res.out.tc;
-    const c0=near(tPhoto);let fi=c0;
+    // the photo: the frame at the moment the outgoing dog's nose breaks the start line (its fence),
+    // the same moment the distance is measured at, even if the post hides part of that dog then
+    const fi=near(res.out.tc);
     await run(fi);L.race.push({img:photo(clip[fi].img,det.get(fi),res,e,n),e,n});
     dlog('  RECORDED '+leg+': '+judge(e).word+' '+fmtS(judge(e).d));say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
     if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'
