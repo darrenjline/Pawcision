@@ -2,6 +2,11 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.14.5 (20 Dec 2026)
+- **Marks sit on the noses.** The photo is now the frame nearest the moment the outgoing nose breaks the line, and the red and amber marks are drawn where each nose was in that very frame, from the floor up to nose height. Before, the amber mark showed the measured spot even when the photo was a frame or two later, so it could sit on a shoulder (Daz, 22189).
+- **Steadier crossing time.** The outgoing dog's crossing moment now comes from a straight line through all its sightings within 0.15 s, so one odd sighting can't pull it a frame early or late.
+- Clip 22189: the grey dog's nose reaches the line at the near post while the black dog's nose is still about 1 ft back (late, at the edge of tight).
+
 ## 0.14.4 (20 Dec 2026)
 - **Dropped balls ignored.** Anything at the front of a moving shape that stands less than about 12 cm tall is no longer taken as a nose. A ball rolling ahead of a dog going home had been read as a second dog, giving a false "Early" pass (Daz, 22161).
 

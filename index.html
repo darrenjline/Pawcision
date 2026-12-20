@@ -129,7 +129,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.4</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.5</p>
 </main>
 
 
@@ -544,13 +544,17 @@ function motionSolve(hist){if(hist.length<4)return {ok:false,why:'Too few frames
   let pre=null,post=null;for(const p of O){if(p.d<=0)pre=p;else if(!post)post=p}
   let tOut;if(pre&&post&&post.t-pre.t<=0.25)tOut=pre.t+(post.t-pre.t)*(-pre.d)/(post.d-pre.d);
   else{const f=fitAt(near(O,(pre||post).t,4),0);if(f.k<=0)return {ok:false,why:'Could not time the outgoing dog at the line.'};tOut=(pre||post).t+(0-f.at((pre||post).t))/f.k}
+  // then smooth it: a straight line through all the outgoing sightings within 0.15 s, so one odd sighting
+  // either side of the line can't pull the moment early or late
+  let fO=null;{const loc=O.filter(p=>Math.abs(p.t-tOut)<=0.15),use=loc.length>=3?loc:near(O,tOut,4),f=fitAt(use,0);
+    if(f.k>0){const t2=tOut+(0-f.at(tOut))/f.k;if(Math.abs(t2-tOut)<0.06){tOut=t2;fO=f}}}
   const oGap=Math.min(...O.map(p=>Math.abs(p.t-tOut))),allow=0.15+Math.min(maxGap,0.1);
   if(oGap>allow)return {ok:false,why:'The outgoing dog was not seen near the line.'};
   if(!I.some(p=>Math.abs(p.t-tOut)<=0.1+Math.min(maxGap,0.1)))return {ok:false,why:'The incoming dog was not in view when the outgoing dog crossed.'};
   const nI=near(I,tOut,4),fI=fitAt(nI,tOut),dInc=fI.at(tOut);
   let tInc=null;{const f=fitAt(near(I,tOut,6),0);if(f.k<0)tInc=tOut+(0-f.at(tOut))/f.k}
   const pO=near(O,tOut,1)[0],pI=near(I,tOut,1)[0];
-  return {ok:true,tOut,tInc,dInc,hidden:oGap>0.06,W2,H2,g,outPt:pO,incPt:pI,O,I,nOut:outS.length,nInc:incS.length}}
+  return {ok:true,fO,fI,tOut,tInc,dInc,hidden:oGap>0.06,W2,H2,g,outPt:pO,incPt:pI,O,I,nOut:outS.length,nInc:incS.length}}
 async function analyseMotion(at,clip){const L=live;if(!L)return;
   try{const hist=L.hist.filter(h=>h.t>=at-0.8&&h.t<=at+0.6),res=motionSolve(hist);
     if(L.file){dlog('  movement: '+hist.length+' frames, '+(res.nOut||0)+' outgoing and '+(res.nInc||0)+' incoming front sightings');
@@ -558,7 +562,7 @@ async function analyseMotion(at,clip){const L=live;if(!L)return;
       if(window.__dbg)window.__dbg.push({oP:res.outPt,iP:res.incPt,O:(res.O||[]).map(p=>[+p.t.toFixed(3),+p.d.toFixed(2)]),I:(res.I||[]).map(p=>[+p.t.toFixed(3),+p.d.toFixed(2)])})}
     if(!res.ok||live!==L)return;
     const n=L.race.length+1,leg=PASS(n),e={leg,gap:res.tInc!=null?res.tOut-res.tInc:0,note:res.hidden?'outgoing dog hidden at the line':'',late:res.dInc};show(e);
-    let fi=clip.findIndex(f=>f.t>=res.tOut-0.004);if(fi<0)fi=clip.length-1;const f=clip[fi];
+    let fi=0;clip.forEach((f,i)=>{if(Math.abs(f.t-res.tOut)<Math.abs(clip[fi].t-res.tOut))fi=i});const f=clip[fi];res.tPhoto=f.t;
     const img=f.img||f.cv.getContext('2d').getImageData(0,0,f.cv.width,f.cv.height);
     L.race.push({img:photoM(img,res,e),e,n});
     dlog('  RECORDED '+leg+': '+judge(e).word+' '+fmtS(judge(e).d));say(leg+': '+judge(e).word+' '+fmtS(judge(e).d)+'.',true);
@@ -574,8 +578,11 @@ function photoM(img,res,e){const W=img.width,H=img.height,sx=W/res.W2,sy=H/res.H
   if(calib.f){x.strokeStyle='#fff';x.beginPath();x.moveTo(xAt(calib.f,0)*W,0);x.lineTo(xAt(calib.f,1)*W,H);x.stroke()}x.setLineDash([]);
   const vpy=(calib.vpy||1e6)*H,mark=(xf,yf,yn,cl)=>{const k=(yf-yn)/Math.max(1,vpy-yn),xn=(xf-W/2*k)/(1-k);x.lineWidth=6;x.strokeStyle=cl;x.beginPath();x.moveTo(xf,yf);x.lineTo(xn,yn);x.stroke()};
   // outgoing: on the line at its feet row; incoming: where its nose was at that moment
-  {const p=res.outPt,yf=p.yf*sy,yn=Math.max(0,p.yn*sy-H*0.06);mark(xAt(calib.s,yf/H)*W,yf,yn,'#ff6a5e')}
-  {const p=res.incPt,yf=p.yf*sy,yn=Math.max(0,p.yn*sy-H*0.06),pp=geom(calib,W,H).ppmAt(yf)||1;mark(xAt(calib.s,yf/H)*W-geom(calib,W,H).course*res.dInc*pp,yf,yn,'#ffcc70')}
+  // each mark is where that nose was in this very frame (the photo can be a few thousandths of a second off the
+  // measured moment), drawn from the floor under the nose up to nose height
+  const G=geom(calib,W,H),tp=res.tPhoto!=null?res.tPhoto:res.tOut;
+  for(const [p,f,d0,cl] of [[res.outPt,res.fO,0,'#ff6a5e'],[res.incPt,res.fI,res.dInc,'#ffcc70']]){
+    const yf=p.yf*sy,yn=Math.max(0,p.yn*sy-H*0.06),d=f?f.at(tp):d0,pp=G.ppmAt(yf)||1;mark(xAt(calib.s,yf/H)*W-G.course*d*pp,yf,yn,cl)}
   const bh=Math.round(H*.2);x.fillStyle='rgba(0,0,0,.72)';x.fillRect(0,H-bh,W,bh);
   x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px system-ui,sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
   x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px system-ui,sans-serif';x.textAlign='right';x.fillText(e.leg,W-12,H-bh/2);
