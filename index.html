@@ -128,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.3</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.4</p>
 </main>
 
 
@@ -297,6 +297,8 @@ function solve(frames,c,W,H,step=STEP){
     if(out){const yp=out.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],y=ft(yp),pp=g.ppmAt(y),edge=g.course>0?W:0;
       lone.out={tc:out.tc,edgeM:pp?Math.abs(edge-g.lx(y))/pp:null,edgeRB:pp?Math.abs((W-edge)-g.lx(y))/pp:null}}
     return {ok:false,tracks,g,inc,out,lone,why:!inc&&!out?'Could not follow either dog to the line.':!inc?'Could not follow the incoming dog to the line.':'Could not follow the outgoing dog to the line.'}}
+  // the incoming dog must be in the picture when the outgoing dog crosses, not guessed from far away
+  if(!inc.t.pts.some(p=>Math.abs(p.t-out.tc)<=0.15))return {ok:false,tracks,g,inc,out,why:'The incoming dog was not in view when the outgoing dog crossed.'};
   // where the incoming nose was when the outgoing (returning) nose crossed the line.
   // s>0 means the incoming dog was already over the line: early, so it is shown as minus.
   const nearI=inc.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc)).slice(0,6),f=fit(nearI);
@@ -448,24 +450,10 @@ async function analyseClip(clip){const L=live;if(!L||clip.length<5)return;
     if(L.file){const fr=frs(),seen=fr.filter(f=>f.boxes.length).length,mx=Math.max(0,...fr.map(f=>f.boxes.length));
       dlog('  clip '+clip[0].t.toFixed(2)+'–'+clip[clip.length-1].t.toFixed(2)+' s: dogs found in '+seen+' of '+fr.length+' frames (most at once: '+mx+'); '+res.tracks.length+' dog tracks');
       dlog('  '+(res.ok?'both dogs followed to the line':(res.why||'no result')+(res.lone?(res.lone.inc?' [incoming dog crossed alone]':'')+(res.lone.out?' [outgoing dog crossed alone]':''):'')))}
-    if(!res.ok){
-      // One dog alone at the line: the other dog of the crossover is out of shot.
-      // Incoming dog alone, then the outgoing dog home within EARLY_WIN s: a very early pass.
-      // Outgoing dog home alone, then the incoming dog crosses within EARLY_WIN s: a very late pass.
-      // Either way the distance comes from the incoming dog's speed and the time between the two crossings, and the
-      // photo is the moment the outgoing dog crossed. The last dog home has no incoming dog after it, so it has no crossover.
-      const lo=res.lone||{},near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);
-      const record=async(late,gap,img,boxes,note)=>{const n=L.race.length+1,leg=PASS(n),e={leg,gap,late,note};show(e);
-        L.race.push({img:photo(img,boxes,null,e,n),e,n});dlog('  RECORDED '+leg+' (other dog out of view): '+fmtS(late));say(leg+': '+judge(e).word+' about '+fmtS(late)+'. '+note[0].toUpperCase()+note.slice(1)+'.');
-        if(L.racing)$('liveState').textContent='Race on. '+L.race.length+(L.race.length===1?' changeover':' changeovers')+' measured.'};
-      const spd=v=>Math.min(12,Math.max(4,v||DEF_SPEED));
-      if(lo.inc&&!lo.out){const h=L.pendingHome,gap=h?lo.inc.tc-h.t:-1;
-        if(h&&gap>0&&gap<EARLY_WIN){L.pendingHome=null;await record(Math.max(spd(lo.inc.mps)*gap,h.edgeRB||0),gap,h.img,h.boxes,'incoming dog out of view, estimated from its speed');return}
-        L.pendingGo={t:lo.inc.tc,mps:lo.inc.mps};return}
-      if(lo.out&&!lo.inc){const go=L.pendingGo,gap=go?lo.out.tc-go.t:-1,fi=near(lo.out.tc);await run(fi);
-        if(go&&gap>0&&gap<EARLY_WIN){L.pendingGo=null;await record(-Math.max(spd(go.mps)*gap,lo.out.edgeM||0),-gap,clip[fi].img,det.get(fi),'incoming dog out of view, estimated from its speed');return}
-        L.pendingHome={t:lo.out.tc,edgeRB:lo.out.edgeRB,img:clip[fi].img,boxes:det.get(fi)}}
-      return}
+    // Only a crossover with both dogs in view is recorded: the outgoing dog seen crossing the start line, and the
+    // incoming dog in the picture at that moment (Daz, 20 Dec). One dog alone at the line (the first dog going out,
+    // the last dog home, or the other dog out of shot) records nothing. The earlier out-of-view estimates gave false passes.
+    if(!res.ok)return;
     L.pendingGo=null;L.pendingHome=null;
     const near=t=>clip.reduce((b,f,i)=>Math.abs(f.t-t)<Math.abs(clip[b].t-t)?i:b,0);  // then every frame around both crossings
     for(const tc of [res.out.tc,res.inc.tc]){const c=near(tc);for(let i=Math.max(0,c-k);i<=Math.min(clip.length-1,c+k);i++)await run(i)}

@@ -2,6 +2,10 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.12.4 (20 Dec 2026)
+- A pass is only recorded when the outgoing dog is seen crossing the start line **and** the incoming dog is in the picture at that moment. Nothing is recorded when only one dog is in view.
+- Removed the "incoming dog out of view" estimates added in 0.10.0 and 0.10.2, because they produced false passes (such as +6.7 ft with only one dog in shot).
+
 ## 0.12.3 (20 Dec 2026)
 - More accurate with slanted lines: each dog is now compared with the start line at the row of its feet, which is on the floor directly under the dog, instead of the middle of the dog. A nose is up in the air, so from a raised camera angle it appears higher in the picture than the floor spot below it.
 
