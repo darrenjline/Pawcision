@@ -2,6 +2,11 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.13.0 (20 Dec 2026)
+- **Virtual fence (Daz's idea).** The start line is projected straight up into a fence, using the lean of the posts. The phone looks down at an angle, so upright posts lean in the picture, and the app now measures that lean from the posts automatically. Faint yellow uprights on the start line show the fence. Each dog's nose is judged against the fence rather than the floor line.
+- **Outgoing dog hidden by the post:** filmed from the side, the near post hides the outgoing dog's nose right at the line. The app now works out its crossing from where it's seen just before and just after the post (within 0.15 seconds), the way you would when scrubbing the video. Those passes are marked "outgoing dog hidden at the line".
+- Both of Daz's clips (22138, 22139) now record a pass at normal speed, both about +0.28 m (late, just inside "tight").
+
 ## 0.12.5 (20 Dec 2026)
 - No more guessing: a pass is recorded only when the outgoing dog is actually detected at the start line, within 0.06 seconds of its nose crossing. The incoming dog must be detected within 0.1 seconds of that moment.
 - The photo is always a frame where both dogs were found, as close as possible to the outgoing dog's crossing.

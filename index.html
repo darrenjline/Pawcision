@@ -128,7 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.12.5</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.13.0</p>
 </main>
 
 
@@ -158,7 +158,7 @@ function judge(e){const d=e.late;
 let last=null;
 function show(e){last=e;const j=judge(e);$('dist').textContent=fmtS(j.d);$('verdict').textContent=j.word;$('verdict').className='verdict '+j.cls;
   $('advice').textContent=j.adv;$('meta').textContent=e.leg+(e.note?' · '+e.note:'');$('resBox').className='result r-'+j.cls;$('resBox').hidden=false}
-function passEntry(res,leg){const e={leg,gap:res.gapV,note:res.est?'estimated, dogs overlapped':''};
+function passEntry(res,leg){const e={leg,gap:res.gapV,note:res.hidden?'outgoing dog hidden at the line':res.est?'estimated, dogs overlapped':''};
   e.late=res.ppm?res.latePx/res.ppm:-res.gapV*DEF_SPEED;return e}
 
 const v=$('vid'),ov=$('ov'),cx=ov.getContext('2d');
@@ -213,7 +213,7 @@ v.onloadedmetadata=()=>{$('stage').hidden=false;$('lineTools').hidden=false;$('s
 function migrate(c){if(!c)return null;if(c.s)return c;const v2=x=>[{x,y:.15},{x,y:.85}];return {s:v2(c.sx),f:c.fx!=null?v2(c.fx):null,course:c.course||-1}}
 calib=migrate(calib);
 function xAt(l,y){const [a,b]=l;return Math.abs(b.y-a.y)<1e-6?(a.x+b.x)/2:a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y)}
-function saveLines(){store.set('lines',calib);lineUi();stepsDone();draw();lineWarn()}
+function saveLines(){try{measureLean()}catch(e){}store.set('lines',calib);lineUi();stepsDone();draw();lineWarn()}
 // the 5 ft line must sit in the run-back area and must not cross the start line; it also sets the scale
 function linesBad(){if(!calib||!calib.f)return '';const d0=xAt(calib.f,0)-xAt(calib.s,0),d1=xAt(calib.f,1)-xAt(calib.s,1);
   if(Math.sign(d0)!==Math.sign(d1))return 'The white 5 ft line crosses the start line. Drag it so it sits wholly inside the run-back area.';
@@ -232,6 +232,19 @@ function ridges(){const w=320,h=Math.max(1,Math.round(w*v.videoHeight/v.videoWid
   const r=[];for(let x=8;x<w-8;x++){const ridge=col[x]-(col[x-7]+col[x+7])/2;if(ridge>6)r.push({x,ridge})}
   r.sort((p,q)=>q.ridge-p.ridge);const out=[];r.forEach(p=>{if(out.every(o=>Math.abs(o.x-p.x)>w*.06))out.push(p)});
   return out.slice(0,2).map(p=>(p.x+0.5)/w)}
+// How upright things lean in the picture: finds the spot below the picture that the strong straight edges near the
+// start line (the posts) all point at. Tries spots from just below the picture to very far (no lean) and keeps the
+// one the edges agree with most.
+function measureLean(){if(!v.videoWidth||!calib)return;const W=360,H=Math.round(W*v.videoHeight/v.videoWidth),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const c2=cv.getContext('2d',{willReadFrequently:true});c2.drawImage(v,0,0,W,H);const d=c2.getImageData(0,0,W,H).data,g=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++)g[i]=0.3*d[i*4]+0.59*d[i*4+1]+0.11*d[i*4+2];
+  const E=[];for(let y=1;y<H-1;y++){const lx=xAt(calib.s,y/H)*W;for(let x=1;x<W-1;x++){if(Math.abs(x-lx)>W*0.25)continue;const i=y*W+x;
+    const gx=2*(g[i+1]-g[i-1])+g[i-W+1]-g[i-W-1]+g[i+W+1]-g[i+W-1],gy=2*(g[i+W]-g[i-W])+g[i+W-1]-g[i-W-1]+g[i+W+1]-g[i-W+1];E.push([x,y,gx,gy,Math.hypot(gx,gy)])}}
+  const mags=E.map(e=>e[4]).sort((a,b)=>a-b),T=mags[Math.floor(mags.length*0.93)]||0,S=E.filter(e=>e[4]>T);if(S.length<50)return;
+  let best=-1,bv=1e6;for(let k=0;k<=120;k++){const vy=k<120?H*Math.exp(Math.log(2)+k/119*(Math.log(40)-Math.log(2))):1e6*H;let sc=0;
+    for(const [x,y,gx,gy,m] of S){const dx=W/2-x,dy=vy-y,cz=Math.abs(gx*dx+gy*dy)/(m*Math.hypot(dx,dy));sc+=m*Math.exp(-((cz/0.08)**2))}
+    if(window.__leanDbg)window.__leanDbg.push([+(vy/H).toFixed(2),Math.round(sc)]);if(sc>best){best=sc;bv=vy/H}}
+  calib.vpy=bv;store.set('lines',calib)}
 function autoLines(){let found2=[];try{found2=ridges()}catch(e){}const x=found2.length?found2[0]:0.5;
   const s=[{x,y:.15},{x,y:.85}];calib={s,f:calib&&calib.f||defaultMark(s),course:calib&&calib.course||-1};saveLines();
   say((found2.length?'Start line found (yellow).':'Couldn\'t spot the start line, so it\'s in the middle (yellow).')+' Drag each line\'s ends onto the start line and the 5 ft mark, or its middle to move it.',true)}
@@ -277,7 +290,14 @@ function solve(frames,c,W,H,step=STEP){
   // appears higher in the picture than the floor spot below it, where a slanted line is in a different place.
   // So the line is looked up at the row of the dog's feet (bottom of its box), which is on the floor directly
   // below the dog, not at the middle of the box. ft(p) is that row.
-  const lead=(p,dir)=>{const ly=g.lx(ft(p));return dir>0?(p.b[0]+p.b[2]-ly):(ly-p.b[0])};
+  // The fence: the start line on the floor, projected straight up. Upright things such as the posts lean in the
+  // picture (the phone looks down at an angle), so "straight up" follows the lean measured from the posts: every
+  // upright points at one spot below the picture (c.vpy, as a multiple of the picture height, centred). The nose is
+  // taken near the front of the box, about a third of the way down, and followed down that lean to the row of the
+  // dog's feet, where it is compared with the line.
+  const vpy=(c.vpy||1e6)*H;
+  const lead=(p,dir)=>{const yf=ft(p),yn=p.b[1]+p.b[3]*0.35,xe=dir>0?p.b[0]+p.b[2]:p.b[0],xg=xe+(W/2-xe)*(yf-yn)/Math.max(1,vpy-yn),ly=g.lx(yf);
+    return dir>0?(xg-ly):(ly-xg)};
   function fit(pts){const n=pts.length,mt=pts.reduce((s,p)=>s+p.t,0)/n,ms=pts.reduce((s,p)=>s+p.s,0)/n;
     let num=0,den=0;pts.forEach(p=>{num+=(p.t-mt)*(p.s-ms);den+=(p.t-mt)**2});const k=den?num/den:0;return {k,at:t=>ms+k*(t-mt)}}
   function cross(t,dir){const pts=t.pts.map(p=>({t:p.t,s:lead(p,dir)}));
@@ -298,14 +318,18 @@ function solve(frames,c,W,H,step=STEP){
       lone.out={tc:out.tc,edgeM:pp?Math.abs(edge-g.lx(y))/pp:null,edgeRB:pp?Math.abs((W-edge)-g.lx(y))/pp:null}}
     return {ok:false,tracks,g,inc,out,lone,why:!inc&&!out?'Could not follow either dog to the line.':!inc?'Could not follow the incoming dog to the line.':'Could not follow the outgoing dog to the line.'}}
   // the incoming dog must be in the picture when the outgoing dog crosses, not guessed from far away
-  // the outgoing dog must actually be seen at the line (a detection within 0.06 s of its crossing), not guessed
-  if(!out.t.pts.some(p=>Math.abs(p.t-out.tc)<=0.06))return {ok:false,tracks,g,inc,out,why:'The outgoing dog was not seen at the line.'};
+  // Filmed from the side, the near post usually hides the outgoing dog's nose right at the line. Like scrubbing the
+  // video by eye, its crossing is then worked out from where it is seen just before and/or just after the post,
+  // as long as it is seen within 0.15 s of the crossing. Such passes are marked "outgoing dog hidden at the line".
+  const outGap=Math.min(...out.t.pts.map(p=>Math.abs(p.t-out.tc)));
+  if(outGap>0.15)return {ok:false,tracks,g,inc,out,why:'The outgoing dog was not seen near the line.'};
+  out.hidden=outGap>0.06;
   if(!inc.t.pts.some(p=>Math.abs(p.t-out.tc)<=0.1))return {ok:false,tracks,g,inc,out,why:'The incoming dog was not in view when the outgoing dog crossed.'};
   // where the incoming nose was when the outgoing (returning) nose crossed the line.
   // s>0 means the incoming dog was already over the line: early, so it is shown as minus.
   const nearI=inc.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc)).slice(0,6),f=fit(nearI);
   const yp=inc.t.pts.slice().sort((p,q)=>Math.abs(p.t-out.tc)-Math.abs(q.t-out.tc))[0],yRef=yp?ft(yp):H/2;
-  return {ok:true,tracks,g,inc,out,yRef,ppm:g.ppmAt(yRef),latePx:-f.at(out.tc),gapV:out.tc-inc.tc,est:inc.est||out.est,speedPx:f.k}}
+  return {ok:true,hidden:out.hidden,tracks,g,inc,out,yRef,ppm:g.ppmAt(yRef),latePx:-f.at(out.tc),gapV:out.tc-inc.tc,est:inc.est||out.est,speedPx:f.k}}
 
 // A running dog is motion-blurred, and the detector often names it a cat, bear, bird, horse or sheep instead of a dog
 // (seen on Daz's first real race clip: the dogs were found in most frames, but only a few times as "dog").
@@ -443,7 +467,7 @@ const raceBtn=$('raceBtn');
 raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
-  if(!live.racing){Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
+  if(!live.racing){try{measureLean()}catch(e){}Object.assign(live,{racing:true,race:[],buf:[],bg:null,n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
     raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('diagTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.';
     if(live.file){v.currentTime=0;v.playbackRate=+$('vidRate').value;v.play();dlog('race started, playing at '+$('vidRate').selectedOptions[0].text.toLowerCase())}}
@@ -528,7 +552,10 @@ function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=d
     if(!locked){cx.fillStyle=col;l.forEach(p=>{cx.beginPath();cx.arc(p.x*OW,p.y*OH,9*dpr,0,7);cx.fill()});
     const mx=(l[0].x+l[1].x)/2*OW,my=(l[0].y+l[1].y)/2*OH;cx.lineWidth=4*dpr;cx.beginPath();cx.arc(mx,my,13*dpr,0,7);cx.stroke()}
     const tw=cx.measureText(lab).width,tx=Math.min(OW-tw-6*dpr,Math.max(6*dpr,x1-tw/2));cx.fillStyle='#000a';cx.fillRect(tx-4*dpr,OH-26*dpr,tw+8*dpr,20*dpr);cx.fillStyle=col;cx.fillText(lab,tx,OH-11*dpr)};
-  if(calib){vline(calib.s,'#ffcc70',locks.s?'Start line 🔒':'Start line',!!locks.s);if(calib.f)vline(calib.f,'#ffffff',(Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')+(locks.f?' 🔒':''),!!locks.f)}
+  if(calib){vline(calib.s,'#ffcc70',locks.s?'Start line 🔒':'Start line',!!locks.s);
+    // the fence: faint uprights standing on the start line, leaning like the posts do
+    {const vy=(calib.vpy||1e6)*OH;cx.strokeStyle='#ffcc7066';cx.lineWidth=2*dpr;for(const fy of [.25,.45,.65,.85]){const x0=xAt(calib.s,fy)*OW,y0=fy*OH,h=OH*.18,x1=x0+(OW/2-x0)*(-h)/(vy-y0);
+      cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x1,y0-h);cx.stroke()}}if(calib.f)vline(calib.f,'#ffffff',(Math.abs(markD-DEF_MARK)<0.01?'5 ft line':fmtD(markD)+' line')+(locks.f?' 🔒':''),!!locks.f)}
   // name each side in the top corners; they swap over when the 5 ft line is on the other side of the start line
   if(calib&&calib.f){const dir=Math.sign(xAt(calib.f,.5)-xAt(calib.s,.5))||1,col=linesBad()?'#ff596b':'#eef3fa';
     const tag=(t,right)=>{cx.font='700 '+(12*dpr)+'px system-ui,sans-serif';const tw=cx.measureText(t).width,pad=6*dpr,tx=right?OW-tw-pad*2:pad*2,ty=8*dpr;
@@ -550,7 +577,7 @@ setUnits(units);lineUi();
 $('lockS').onclick=()=>toggleLock('s');$('lockF').onclick=()=>toggleLock('f');lockUi();
 // the camera starts by itself; the button only appears if it fails (permission refused, camera busy)
 startLive();
-window.__xg={dogBoxes,detectDogs,setModel:m=>{model=m},analyseClip,get live(){return live},fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
+window.__xg={draw,measureLean,dogBoxes,detectDogs,setModel:m=>{model=m},analyseClip,get live(){return live},fakeRace:r=>{live.race=r;showGallery()},sharp,photo,passEntry,judge,solve,getModel,ridges,autoLines,setCalib:c=>{calib=c},get calib(){return calib}};
 });
 </script>
 </body>
