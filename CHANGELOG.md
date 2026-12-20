@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.14.7 (20 Dec 2026)
+- Inches are written with no space, for example **+11in**, so it doesn't read as the word "in".
+
 ## 0.14.6 (20 Dec 2026)
 - The race status line now sits **above** the Start/End race button, right under the camera view, so it can be read without scrolling. During a race it also shows the last pass, for example "Race on. 2 changeovers measured. Last: Pass 2, Late +1 ft."
 
