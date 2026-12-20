@@ -129,7 +129,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.7</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.8</p>
 </main>
 
 
@@ -142,7 +142,7 @@ const FT=3.28084, TIGHT=0.3, DEF_SPEED=8, DEF_MARK=1.524; // tight band is a gue
 // a dog's leg takes 4 s or more, a very early incoming dog crosses well under 2.5 s before the outgoing dog is home
 const EARLY_WIN=2.5,STEP=1/30, PASS=n=>'Pass '+n; // races can have any number of crossovers (re-runs after faults), so passes are just numbered
 let units=store.get('units','m'), calib=store.get('lines',null), markD=DEF_MARK;
-const uLen=()=>units==='m'?' m':' ft';
+const uLen=()=>units==='m'?'m':'ft'; // no space: +11in, 3½ft, 0.32m (Daz)
 function fmtD(m){const v=units==='m'?m:m*FT;if(units!=='m'&&Math.round(Math.abs(v)*12)<12)return Math.round(Math.abs(v)*12)+'in'; // under 1 ft: whole inches
   if(units!=='m'){const q=Math.round(Math.abs(v)*4),w=Math.floor(q/4),fr=['','¼','½','¾'][q%4];return (w||!fr?w:'')+fr+uLen()} // feet in quarters: 3½ ft
   return Math.abs(v).toFixed(2)+uLen()}
