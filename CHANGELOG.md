@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.14.4 (20 Dec 2026)
+- **Dropped balls ignored.** Anything at the front of a moving shape that stands less than about 12 cm tall is no longer taken as a nose. A ball rolling ahead of a dog going home had been read as a second dog, giving a false "Early" pass (Daz, 22161).
+
 ## 0.14.3 (20 Dec 2026)
 - **Fixed: photo from the wrong moment.** After a pass was measured, its frames were handed back for reuse while some were still in the 1.5 s memory, so a later pass could show a picture from a different moment (Daz's 22161 pass 2: markers where no dog was). The measurement itself wasn't affected: on that pass the outgoing dog reached the line with the incoming nose about 2½ ft back, which matches the video.
 - Checked 22161's two unrecorded moments (about 15 s and 20 s): each has one dog running home with no incoming dog in the picture, so nothing is recorded, as intended.

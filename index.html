@@ -129,7 +129,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.3</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.4</p>
 </main>
 
 
@@ -496,14 +496,16 @@ function motionFrame(L,t,rate){const W2=MW,H2=Math.round(MW*v.videoHeight/v.vide
   if(!L.bg2){L.bg2=cur;L.hist=[];return}const bg=L.bg2;
   const cnt=new Uint16Array(W2),bot=new Int16Array(W2).fill(-1),top=new Int16Array(W2).fill(-1);
   for(let y=0;y<H2;y++){const o=y*W2;for(let x=0;x<W2;x++)if(Math.abs(cur[o+x]-bg[o+x])>MT){cnt[x]++;bot[x]=y;if(top[x]<0)top[x]=y}}
-  const need=Math.max(3,Math.round(H2*0.035)),on=x=>cnt[x]>=need,runs=[];
+  const need=Math.max(3,Math.round(H2*0.035)),on=x=>cnt[x]>=need,runs=[],gM=geom(calib,W2,H2);
   // the feet: a little way up from the lowest changed pixel, so a few stray pixels near the bottom don't count
   for(let x=0;x<W2;x++){if(!on(x))continue;const want=Math.max(2,Math.round(cnt[x]*0.08));let c=0;
     for(let y=bot[x];y>=0;y--){if(Math.abs(cur[y*W2+x]-bg[y*W2+x])>MT&&++c>=want){bot[x]=y;break}}}
   for(let i=0;i<n;i++)bg[i]+=(cur[i]-bg[i])*rate;
   for(let x=0;x<W2;){if(!on(x)){x++;continue}let x1=x,gap=0;for(let k=x+1;k<W2;k++){if(on(k)){x1=k;gap=0}else if(++gap>3)break}
     // trim thin bits off the ends (small flickers next to a dog), keeping anything at least a fifth as tall as the run
-    let mx=0;for(let k=x;k<=x1;k++)mx=Math.max(mx,cnt[k]);const keep=k=>cnt[k]>=Math.max(need,mx*0.2);const xs=x,xe=x1;
+    // ...and anything at an end shorter than about 12 cm (a dropped ball rolling ahead of a dog is not a nose)
+    let mx=0;for(let k=x;k<=x1;k++)mx=Math.max(mx,cnt[k]);const xs=x,xe=x1;
+    const keep=k=>cnt[k]>=Math.max(need,mx*0.2)&&(bot[k]-top[k]+1)>=0.12*(gM.ppmAt(Math.max(0,bot[k]))||0);
     while(x<x1&&!keep(x))x++;while(x1>x&&!keep(x1))x1--;
     let px=0;for(let k=x;k<=x1;k++)if(on(k))px+=cnt[k];
     if(x1-x>=3&&px>=W2*H2*0.002)runs.push({x0:x,x1,cnt:Array.from(cnt.subarray(x,x1+1)),bot:Array.from(bot.subarray(x,x1+1)),top:Array.from(top.subarray(x,x1+1))});
