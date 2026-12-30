@@ -2,6 +2,16 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.17.0 (30 Dec 2026)
+- **Photos save themselves.** When a race ends, its photos go straight to Downloads, and you can still swipe through them. The first time, Chrome asks about downloading multiple files: tap Allow. **Save automatically: on/off** is under the photos, and the phone remembers it. Video tests are not saved automatically.
+- Photo names now include the seconds, so two races in the same minute can't share a name.
+
+## 0.16.0 (30 Dec 2026)
+- **Follows the EJS race.** Linked to an EJS (v2.4.8.64 or later), Pawcision starts on START as the lights begin, shows the photos on that lane's STOP, and goes back to the camera on RESET. **Last race's photos** brings the photos back until the next START. The race button still works by hand.
+- **The screen stays on** while linked, so the phone can sit on a tripod.
+- **Clearer link messages:** turn mobile data off, permission refused, and browser too old are now separate messages.
+- Without an EJS, nothing changes.
+
 ## 0.15.0 (30 Dec 2026)
 - **Connect to EJS (link test).** An optional button at the bottom links the phone to an EJS (v2.4.8.63 or later) for the Red or Blue lane, and the EJS Race Monitor shows that it is connected. No distances are sent yet. Needs Chrome on Android. Without it, Pawcision works exactly as before.
 

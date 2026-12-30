@@ -32,19 +32,19 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 4. **Photo sharpness.** On phones that allow it, pick a faster setting so fast dogs aren't blurred. Sharper photos need more light, so indoors they will look darker.
 5. **Start race.** Press it just before the first dog goes. Each changeover is spotted and measured automatically.
 6. **End race.** The race results appear: swipe left and right through one photo per pass. Each photo is the moment the outgoing dog's nose crosses the start line. Short solid yellow uprights at each dog show the start line raised to nose height (the "beam" the nose has to break).
-7. **Save images** saves all the race photos (with distances) to the phone. On Android they go to Downloads, which shows in the Gallery app as a "Downloads" album.
+7. **The photos save themselves** (with distances) when the race ends. On Android they go to Downloads, which shows in the Gallery app as a "Downloads" album. The first time, Chrome asks about downloading multiple files: tap **Allow**. In Chrome's Settings, under Downloads, turn off "Ask where to save files". Use **Save automatically** under the photos to turn this off, or **Save images** to save a set yourself.
 8. **New race** goes back to the camera, ready for the next heat.
 
-## Linking to an EJS (optional, link test)
+## Linking to an EJS (optional)
 
-You don't need an EJS to use Pawcision. If you have one (v2.4.8.63 or later), an Android phone with up-to-date Chrome can link to it:
+You don't need an EJS to use Pawcision. If you have one (v2.4.8.64 or later), an Android phone with up-to-date Chrome can link to it:
 
 1. Open Pawcision once with internet, so the phone has the latest version.
-2. Join the EJS Wi-Fi. If Android says there is no internet, choose to stay connected.
+2. Turn mobile data off and join the EJS Wi-Fi. If Android says there is no internet, choose to stay connected. With mobile data on, the phone may look for the EJS over the mobile network and not find it.
 3. Open Pawcision, tap **Connect to EJS**, and pick the lane the phone is watching.
 4. If Chrome asks about devices on your local network, tap **Allow**.
 
-The Race Monitor's System health then shows Pawcision as connected. No distances are sent yet.
+The Race Monitor's System health then shows Pawcision as connected. Set and lock the lines as usual. From then on, START begins the recording, that lane's STOP shows the photos, and RESET goes back to the camera. Photos are saved to the phone automatically. No distances are sent yet.
 
 ## Good to know
 

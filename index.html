@@ -90,6 +90,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="hint" id="liveState" style="margin:8px 0 0">Press Start race just before the first dog goes. Each changeover is measured automatically.</p>
       <div class="row cam">
         <button class="btn hold go" id="raceBtn">Start race</button>
+        <button class="btn" id="lastShots" style="flex:1 0 100%" hidden>Last race's photos</button>
       </div>
     </div>
     <div class="row" id="lineTools" hidden>
@@ -120,6 +121,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <div class="row">
         <button class="btn wide" id="gSaveAll">Save images</button>
         <button class="btn ball wide" id="newRace">New race</button>
+        <button class="btn" id="autoSave" aria-pressed="true" style="flex:1 0 100%">Save automatically: on</button>
       </div>
     </div>
     <div class="callout" id="say" hidden></div>
@@ -134,7 +136,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.15.0</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.17.0</p>
 </main>
 
 
@@ -598,7 +600,7 @@ raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
   if(!live.racing){try{measureLean()}catch(e){}Object.assign(live,{racing:true,race:[],buf:[],bg:null,bg2:null,hist:[],n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
-    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('camTools').hidden=true;$('diagTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
+    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('lastShots').hidden=true;$('camTools').hidden=true;$('diagTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.';
     if(live.file){v.currentTime=0;dlog('race started, playing at '+$('vidRate').selectedOptions[0].text.toLowerCase());if($('vidRate').value==='step')stepVideo();else{v.playbackRate=+$('vidRate').value;v.play()}}}
   else endRace()};
@@ -661,10 +663,11 @@ function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.crea
   return c.toDataURL('image/jpeg',0.85)}
 function endRace(){const L=live;L.racing=false;if(L.file)v.pause();L.buf=[];raceBtn.textContent='Start race';raceBtn.classList.add('go');
   if(L.busy){L.ending=true;$('liveState').textContent='Finishing the last measurement…';return}showGallery()}
-function showGallery(){const L=live;if(!L)return;L.ending=false;const r=L.race;lastRace=r;raceStamp=new Date();
+function showGallery(at){const L=live;if(!L)return;L.ending=false;const r=L.race;lastRace=r;raceStamp=at||new Date();
   $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No changeovers were measured this race';
   $('shots').innerHTML=r.map(p=>'<figure><img alt="Pass '+p.n+'" src="'+p.img+'"><figcaption>Pass '+p.n+' · '+judge(p.e).word+' '+fmtS(judge(p.e).d)+'</figcaption></figure>').join('');
-  $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0;galPos()}
+  $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0;galPos();
+  saveLabel();if(autoSave&&!L.file&&r.length&&!r.saved)saveAll(r,raceStamp)}
 const slide=d=>{const sh=$('shots');sh.scrollTo({left:sh.scrollLeft+d*sh.clientWidth,behavior:'smooth'})};
 // swiping works natively (the photo strip scrolls sideways and snaps); this shows which photo is showing
 const curShot=()=>{const sh=$('shots');return Math.round(sh.scrollLeft/Math.max(1,sh.clientWidth))};
@@ -673,9 +676,17 @@ function galPos(){const n=$('shots').children.length;$('galPos').textContent=n?'
 $('shots').addEventListener('scroll',()=>requestAnimationFrame(galPos),{passive:true});
 // saving: Android Chrome puts downloaded photos in the Downloads folder, which the phone's Gallery shows as its own album
 let raceStamp=new Date(),lastRace=[];
-function shotName(p){const d=raceStamp,z=v=>String(v).padStart(2,'0');return 'pawcision-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+'-pass'+p.n+'.jpg'}
-function saveShot(p){const a=document.createElement('a');a.href=p.img;a.download=shotName(p);document.body.appendChild(a);a.click();a.remove()}
-$('gSaveAll').onclick=async()=>{const r=lastRace||[];for(const p of r){saveShot(p);await new Promise(t=>setTimeout(t,400))}say('Saved '+r.length+(r.length===1?' photo':' photos')+' to Downloads. Open Gallery and look in the Downloads album.',true)};
+function shotName(p,d){const z=v=>String(v).padStart(2,'0');return 'pawcision-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())+'-pass'+p.n+'.jpg'}
+function saveShot(p,d){const a=document.createElement('a');a.href=p.img;a.download=shotName(p,d);document.body.appendChild(a);a.click();a.remove()}
+// each race is saved once by itself when it ends (not video tests); the button is there to save a set again.
+// The race keeps its own list and time, so a new race starting part-way through doesn't disturb the saving.
+let autoSave=store.get('autoSave',true);
+function saveLabel(){$('gSaveAll').textContent=lastRace&&lastRace.saved?'Save images again':'Save images';
+  $('autoSave').textContent='Save automatically: '+(autoSave?'on':'off');$('autoSave').setAttribute('aria-pressed',String(!!autoSave))}
+async function saveAll(r,d){r.saved=true;saveLabel();for(const p of r){saveShot(p,d);await new Promise(t=>setTimeout(t,400))}
+  if(!(live&&live.racing))say('Sent '+r.length+(r.length===1?' photo':' photos')+' to Downloads. Open Gallery and look in the Downloads album.',true)}
+$('autoSave').onclick=()=>{autoSave=!autoSave;store.set('autoSave',autoSave);saveLabel();if(autoSave&&lastRace.length&&!lastRace.saved&&!(live&&live.file))saveAll(lastRace,raceStamp)};
+$('gSaveAll').onclick=()=>{if(lastRace&&lastRace.length)saveAll(lastRace,raceStamp)};saveLabel();
 $('shots').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')slide(-1);if(e.key==='ArrowRight')slide(1)});
 $('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
   live.race=[];live.buf=[];$('gallery').hidden=true;$('lockS').hidden=false;lockUi();$('diagTools').hidden=false;$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('camTools').hidden=false;$('resBox').hidden=true;fitStage();if(live.file){v.pause();v.currentTime=0;$('camTools').hidden=true}
@@ -712,26 +723,41 @@ try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serv
 // Optional link to a Sirius EJS on its own Wi-Fi. Pawcision works exactly the same without it.
 // The EJS is always at this address. Chrome asks once for permission to reach local devices.
 {const EJS='http://192.168.4.1/api/pawcision',id=Math.random().toString(36).slice(2,10),LANES={red:$('ejsRed'),blue:$('ejsBlue')};
-  let lane=null,run=0,timer=0,everOk=false;
+  let lane=null,run=0,timer=0,everOk=false,follow=null,was='',wake=null;
   const show=(t,cls)=>{const p=$('ejsState');p.textContent=t;p.hidden=!t;p.className='hint '+(cls||'')};
   const ui=()=>{for(const l in LANES)LANES[l].setAttribute('aria-pressed',String(l===lane));$('ejsBtn').textContent=$('ejsLanes').hidden?'Connect to EJS':lane?'Disconnect':'Cancel'};
   const call=(l,extra,ms)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
     return fetch(EJS+'?lane='+l+'&id='+id+(extra||''),{signal:c.signal,cache:'no-store'}).then(r=>r.json()).finally(()=>clearTimeout(t))};
-  const refused=async()=>{for(const name of ['local-network','local-network-access']){try{if((await navigator.permissions.query({name})).state==='denied')return true}catch(e){}}return false};
+  // while linked, nobody may touch the phone for a whole race, so don't let the screen turn off
+  const awake=async()=>{if(!lane||wake||document.visibilityState!=='visible'||!navigator.wakeLock)return;
+    try{const w=await navigator.wakeLock.request('screen');if(!lane){w.release();return}wake=w;w.addEventListener('release',()=>{if(wake===w)wake=null})}catch(e){}};
+  document.addEventListener('visibilitychange',awake);
+  // follow the lane's race on the EJS: run = START to that lane's STOP, done = stopped, ready = after RESET
+  const race=r=>{if(!r.state)return; // an older EJS: link only
+    const st=r.state,before=was;was=st;if(!live||live.file)return;
+    if(st==='run'){if(follow===r.race)return;
+      if(live.racing&&follow!=null)endRace(); // RESET and START came between two calls
+      if(!live.racing){if(!$('gallery').hidden)$('newRace').onclick();raceBtn.onclick()}
+      if(live.racing)follow=r.race;return} // if the lines still need setting, try again on the next call
+    if(follow!=null){follow=null;if(live.racing)endRace()}
+    if(st==='ready'&&(before==='done'||before==='run'&&!live.race.length)&&!$('gallery').hidden){$('newRace').onclick();$('lastShots').hidden=!(lastRace&&lastRace.length)}};
+  $('lastShots').onclick=()=>{if(!live||live.racing)return;const at=raceStamp;live.race=lastRace;showGallery(at)};
+  // why it failed: permission refused, a browser without this feature, or the phone not reaching the EJS
+  const why=async()=>{let p;try{p=(await navigator.permissions.query({name:'local-network'})).state}catch(e){return 'This browser may be too old to link to an EJS. Update Chrome in the Play Store. Trying again…'}
+    return p==='denied'?'Chrome is blocking the link. In Chrome\'s site settings for Pawcision, allow local network access, then connect again.'
+      :'Can\'t reach the EJS. Turn mobile data off, and check this phone is on the EJS Wi-Fi. Trying again…'};
   async function beat(me){const l=lane;let wait=1000;
     // the first call can sit behind Chrome's permission question, so it gets longer
-    try{const r=await call(l,'',everOk?3000:30000);if(me!==run)return;
-      if(r.ok){everOk=true;show('Connected to '+(r.system||'EJS')+' · '+l.toUpperCase()+' lane','tight')}
+    const rec=!!(live&&live.racing);
+    try{const r=await call(l,rec?'&rec=1':'',everOk?3000:30000);if(me!==run)return;
+      if(r.ok){everOk=true;show('Connected to '+(r.system||'EJS')+' · '+l.toUpperCase()+' lane'+(r.state?'. Races start and stop by themselves.':''),'tight');race(r);if(rec!==!!(live&&live.racing))wait=100}
       else{show(r.error==='lane taken'?'Another phone is already watching the '+l.toUpperCase()+' lane.':'The EJS did not accept the link.','late');wait=3000}
-    }catch(e){if(me!==run)return;wait=2000;const no=await refused();if(me!==run)return;
-      show(no?'Chrome is blocking the link. In Chrome\'s site settings for Pawcision, allow local network access, then connect again.'
-        :everOk?'EJS link lost. Trying again… Pawcision still works.'
-        :'Can\'t reach the EJS yet. Check this phone is on the EJS Wi-Fi and stays on it with no internet (turning mobile data off can help). Needs up-to-date Chrome on Android. Trying again…','late')}
+    }catch(e){if(me!==run)return;wait=2000;const t=everOk?'EJS link lost. Trying again… You can still use the race button.':await why();if(me!==run)return;show(t,'late')}
     timer=setTimeout(()=>beat(me),wait)}
-  const stop=()=>{run++;clearTimeout(timer);if(lane)call(lane,'&bye=1',3000).catch(()=>{});lane=null};
-  const start=l=>{if(l===lane)return;run++;clearTimeout(timer);lane=l;ui();show('Connecting… If Chrome asks to connect to devices on your local network, tap Allow.');beat(run)};
+  const stop=()=>{run++;clearTimeout(timer);if(lane)call(lane,'&bye=1',3000).catch(()=>{});lane=null;follow=null;was='';if(wake)wake.release().catch(()=>{});wake=null};
+  const start=l=>{if(l===lane)return;run++;clearTimeout(timer);lane=l;follow=null;was='';ui();show('Connecting… If Chrome asks to connect to devices on your local network, tap Allow.');awake();beat(run)};
   LANES.red.onclick=()=>start('red');LANES.blue.onclick=()=>start('blue');
-  $('ejsBtn').onclick=()=>{const open=$('ejsLanes').hidden;if(!open)stop();$('ejsLanes').hidden=!open;show(open?'Join the EJS Wi-Fi, then pick the lane this phone is watching.':'');ui()}}
+  $('ejsBtn').onclick=()=>{const open=$('ejsLanes').hidden;if(!open)stop();$('ejsLanes').hidden=!open;show(open?'Join the EJS Wi-Fi, turn mobile data off, then pick the lane this phone is watching.':'');ui()}}
 $('uM').onclick=()=>setUnits('m');$('uF').onclick=()=>setUnits('ft');
 setUnits(units);lineUi();
 $('lockS').onclick=()=>toggleLock('s');$('lockF').onclick=()=>toggleLock('f');lockUi();
