@@ -86,7 +86,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     </div>
     <p class="hint" id="startHint">Starting the camera… Point the phone side-on at the start line and keep it still.</p>
     <div class="stage" id="stage" hidden><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
-    <p class="hint" id="turnHint" hidden style="margin:8px 0 0;color:#f6cc7a">Opened this way, the camera's wide side runs top to bottom, so the picture is tall. For a wide picture, turn the phone a quarter turn (hinge across), or use it folded and on its side.</p>
+    <p class="hint" id="turnHint" hidden style="margin:8px 0 0;color:#f6cc7a">Opened this way, the camera's wide side runs top to bottom, so the picture is tall. For a wider picture, turn the phone a quarter turn (hinge across), or use it folded and on its side.</p>
     <div id="liveBox" hidden>
       <p class="hint" id="liveState" style="margin:8px 0 0">Press Start race just before the first dog goes. Each changeover is measured automatically.</p>
       <div class="row cam">
@@ -138,7 +138,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.18.3</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.18.4</p>
 </main>
 
 
@@ -221,11 +221,34 @@ function fitStage(){if(!v.videoWidth)return;const r=v.videoWidth/v.videoHeight,s
   st.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;
   // the phone decides which way up the camera picture is (it follows how the phone is held), so if an upright picture
   // lands on a wide screen, say how to get a wide one
-  {const th=$('turnHint'),want=!(live&&live.file)&&v.videoHeight>v.videoWidth&&innerWidth>innerHeight*1.1;if(th.hidden===want)th.hidden=!want}
+  {const tall=!(live&&live.file)&&v.videoHeight>v.videoWidth&&innerWidth>innerHeight*1.1,th=$('turnHint'),want=tall&&v.videoWidth/v.videoHeight<0.7;
+   if(th.hidden===want)th.hidden=!want;if(tall&&live&&live.st&&!live.racing)setTimeout(tryWider,400)}
   const top=st.getBoundingClientRect().top+scrollY,below=(box.hidden?0:box.offsetHeight)+($('turnHint').hidden?0:$('turnHint').offsetHeight+8)+20,H=innerHeight;
   let avail=H-top-below;fitTopGone=avail<H*0.45;if(fitTopGone)avail=H-below-8;
   const w='min(100%, '+Math.max(160,Math.floor(Math.max(120,avail)*r))+'px)';if(st.style.width!==w){st.style.width=w;draw()}}
 v.addEventListener('resize',fitStage);addEventListener('resize',()=>setTimeout(fitStage,50));
+// A tall picture on a wide screen (the Fold opened with the hinge upright): phone cameras are 4:3, and a 16:9
+// picture is cut from the 4:3 one by trimming its short side, which here is the width. So asking for 4:3 gives a
+// 3:4 picture with about a third more real width. Kept only if it still runs at 30+ frames a second. The lines are
+// moved to match (the old picture is the middle of the new one), and the user is asked to check them.
+async function tryWider(){const L=live;if(!L||!L.st||L.file||L.racing||L.widerBusy)return;const tr=L.st.getVideoTracks()[0];if(!tr||!tr.getSettings)return;
+  const s0=tr.getSettings(),w0=s0.width||v.videoWidth,h0=s0.height||v.videoHeight,key=w0+'x'+h0;if(!(h0>w0)||w0/h0>=0.7||L.widerTried===key)return;
+  // small grey copies before and after, to check the new picture really is wider (not the old one cut shorter)
+  const grab=()=>{const c=document.createElement('canvas'),w=96,h=Math.round(96*v.videoHeight/v.videoWidth);c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0,w,h);
+    const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=d[i*4]+d[i*4+1]+d[i*4+2];return {g,w,h}};
+  const diff=(A,B,map)=>{let s=0,n=0;for(let y=0;y<B.h;y++)for(let x=0;x<B.w;x++){const [u,t]=map((x+.5)/B.w,(y+.5)/B.h);if(u<0||u>=1||t<0||t>=1)continue;
+    s+=Math.abs(B.g[y*B.w+x]-A.g[Math.floor(t*A.h)*A.w+Math.floor(u*A.w)]);n++}return n>B.w*B.h*0.3?s/n:1e9};
+  const before=grab();
+  L.widerBusy=true;L.widerTried=key;const a0=w0/h0,old={frameRate:{ideal:60},width:{ideal:s0.width},height:{ideal:s0.height}};
+  try{for(const c of [{frameRate:{ideal:60},width:{ideal:1280},height:{ideal:960}},{frameRate:{ideal:60},width:{ideal:960},height:{ideal:1280}},{frameRate:{ideal:60},aspectRatio:{ideal:0.75}}]){
+      try{await tr.applyConstraints(c)}catch(e){continue}await new Promise(r=>setTimeout(r,500));
+      const s1=tr.getSettings(),w1=s1.width||v.videoWidth,h1=s1.height||v.videoHeight,a1=w1/h1;
+      const after=grab(),wider=diff(before,after,(x,y)=>[0.5+(x-0.5)*a1/a0,y]),shorter=diff(before,after,(x,y)=>[x,0.5+(y-0.5)*(a0/a1)]);
+      if(h1>w1&&a1>a0*1.15&&(s1.frameRate||30)>=29&&wider<shorter*0.8){
+        if(calib){const f=p=>({x:0.5+(p.x-0.5)*a0/a1,y:p.y});calib.s=calib.s.map(f);if(calib.f)calib.f=calib.f.map(f);unlockAll();saveLines()}
+        L.widerTried=w1+'x'+h1;say('Wider picture: the camera now shows about a third more width. Check the lines are still on the floor markings.',true);fitStage();return}}
+    try{await tr.applyConstraints(old)}catch(e){}
+  }finally{L.widerBusy=false}}
 // at the start of a race, bring the view and the controls under it into sight
 function showStage(){fitStage();if(fitTopGone)$('stage').scrollIntoView({block:'start',behavior:'smooth'});else scrollTo({top:0,behavior:'smooth'})}
 v.onloadedmetadata=()=>{$('stage').hidden=false;$('lineTools').hidden=false;$('startHint').hidden=true;fitStage();requestAnimationFrame(draw)};

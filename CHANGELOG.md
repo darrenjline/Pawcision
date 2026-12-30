@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.18.4 (30 Dec 2026)
+- **Tries for a wider picture on the unfolded Fold.** Phone cameras are 4:3, and the usual 16:9 picture is cut from that by trimming its short side, which on the opened Fold is the width. When the app gets a tall picture on a wide screen, it now asks the camera for 4:3 instead. It keeps that only if the new picture is really wider (it compares the two pictures to check) and still runs at 30 or more frames a second. Otherwise it goes back. If it works, the lines are moved to match and a message asks you to check them. It also tries again when you open the phone while the app is running (not during a race).
+
 ## 0.18.3 (30 Dec 2026)
 - **Hint for a tall picture on a wide screen.** On the unfolded Fold held the normal way (hinge upright), the back camera's wide side runs top to bottom, the same as when folded, so the picture is tall and narrow in the middle of the wide screen. That's how the camera sits in the phone, and an app can't change it. The app now says so under the view: turn the phone a quarter turn (hinge across), or use it folded and on its side, for a wide picture.
 
