@@ -35,6 +35,17 @@ If an update doesn't show, reload the page twice. If the home-screen icon or col
 7. **Save images** saves all the race photos (with distances) to the phone. On Android they go to Downloads, which shows in the Gallery app as a "Downloads" album.
 8. **New race** goes back to the camera, ready for the next heat.
 
+## Linking to an EJS (optional, link test)
+
+You don't need an EJS to use Pawcision. If you have one (v2.4.8.63 or later), an Android phone with up-to-date Chrome can link to it:
+
+1. Open Pawcision once with internet, so the phone has the latest version.
+2. Join the EJS Wi-Fi. If Android says there is no internet, choose to stay connected.
+3. Open Pawcision, tap **Connect to EJS**, and pick the lane the phone is watching.
+4. If Chrome asks about devices on your local network, tap **Allow**.
+
+The Race Monitor's System health then shows Pawcision as connected. No distances are sent yet.
+
 ## Good to know
 
 - **Both dogs must be in view:** a pass is recorded only when the outgoing dog is seen crossing the start line and the incoming dog is in the picture at that moment.

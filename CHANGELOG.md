@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.15.0 (30 Dec 2026)
+- **Connect to EJS (link test).** An optional button at the bottom links the phone to an EJS (v2.4.8.63 or later) for the Red or Blue lane, and the EJS Race Monitor shows that it is connected. No distances are sent yet. Needs Chrome on Android. Without it, Pawcision works exactly as before.
+
 ## 0.14.9 (20 Dec 2026)
 - The diagnostic log now writes distances the same way as everywhere else (your m/ft choice, no space: 11in, 3½ft, 0.32m).
 

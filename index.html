@@ -123,13 +123,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       </div>
     </div>
     <div class="callout" id="say" hidden></div>
+    <div class="row" id="ejsRow">
+      <button class="btn" id="ejsBtn">Connect to EJS</button>
+      <div class="seg" id="ejsLanes" role="group" aria-label="Lane this phone is watching" hidden><button id="ejsRed" aria-pressed="false">Red</button><button id="ejsBlue" aria-pressed="false">Blue</button></div>
+      <p class="hint" id="ejsState" role="status" style="flex:1 0 100%;margin:0" hidden></p>
+    </div>
     <div class="result" id="resBox" hidden aria-live="polite">
       <div class="big"><span class="num" id="dist"></span><span class="verdict" id="verdict"></span></div>
       <p class="advice" id="advice"></p>
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.14.9</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.15.0</p>
 </main>
 
 
@@ -704,6 +709,29 @@ const ro=new ResizeObserver(draw);ro.observe($('stage'));
   if(req&&!matchMedia('(display-mode: fullscreen)').matches){btns.forEach(b=>{b.hidden=false;b.onclick=async()=>{try{if(fsEl())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);else await req.call(el,{navigationUI:'hide'})}catch(e){}}})}
   document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync)}
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+// Optional link to a Sirius EJS on its own Wi-Fi. Pawcision works exactly the same without it.
+// The EJS is always at this address. Chrome asks once for permission to reach local devices.
+{const EJS='http://192.168.4.1/api/pawcision',id=Math.random().toString(36).slice(2,10),LANES={red:$('ejsRed'),blue:$('ejsBlue')};
+  let lane=null,run=0,timer=0,everOk=false;
+  const show=(t,cls)=>{const p=$('ejsState');p.textContent=t;p.hidden=!t;p.className='hint '+(cls||'')};
+  const ui=()=>{for(const l in LANES)LANES[l].setAttribute('aria-pressed',String(l===lane));$('ejsBtn').textContent=$('ejsLanes').hidden?'Connect to EJS':lane?'Disconnect':'Cancel'};
+  const call=(l,extra,ms)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+    return fetch(EJS+'?lane='+l+'&id='+id+(extra||''),{signal:c.signal,cache:'no-store'}).then(r=>r.json()).finally(()=>clearTimeout(t))};
+  const refused=async()=>{for(const name of ['local-network','local-network-access']){try{if((await navigator.permissions.query({name})).state==='denied')return true}catch(e){}}return false};
+  async function beat(me){const l=lane;let wait=1000;
+    // the first call can sit behind Chrome's permission question, so it gets longer
+    try{const r=await call(l,'',everOk?3000:30000);if(me!==run)return;
+      if(r.ok){everOk=true;show('Connected to '+(r.system||'EJS')+' · '+l.toUpperCase()+' lane','tight')}
+      else{show(r.error==='lane taken'?'Another phone is already watching the '+l.toUpperCase()+' lane.':'The EJS did not accept the link.','late');wait=3000}
+    }catch(e){if(me!==run)return;wait=2000;const no=await refused();if(me!==run)return;
+      show(no?'Chrome is blocking the link. In Chrome\'s site settings for Pawcision, allow local network access, then connect again.'
+        :everOk?'EJS link lost. Trying again… Pawcision still works.'
+        :'Can\'t reach the EJS yet. Check this phone is on the EJS Wi-Fi and stays on it with no internet (turning mobile data off can help). Needs up-to-date Chrome on Android. Trying again…','late')}
+    timer=setTimeout(()=>beat(me),wait)}
+  const stop=()=>{run++;clearTimeout(timer);if(lane)call(lane,'&bye=1',3000).catch(()=>{});lane=null};
+  const start=l=>{if(l===lane)return;run++;clearTimeout(timer);lane=l;ui();show('Connecting… If Chrome asks to connect to devices on your local network, tap Allow.');beat(run)};
+  LANES.red.onclick=()=>start('red');LANES.blue.onclick=()=>start('blue');
+  $('ejsBtn').onclick=()=>{const open=$('ejsLanes').hidden;if(!open)stop();$('ejsLanes').hidden=!open;show(open?'Join the EJS Wi-Fi, then pick the lane this phone is watching.':'');ui()}}
 $('uM').onclick=()=>setUnits('m');$('uF').onclick=()=>setUnits('ft');
 setUnits(units);lineUi();
 $('lockS').onclick=()=>toggleLock('s');$('lockF').onclick=()=>toggleLock('f');lockUi();
