@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.18.2 (30 Dec 2026)
+- **Slimmer race button and EJS panel** (about a third less tall), still easy to tap. The space goes to the camera view.
+
 ## 0.18.1 (30 Dec 2026)
 - **Camera view fits the screen you're using.** The view is now sized from the actual screen height, minus the header, the status line and the race button or EJS panel, so the whole button shows without scrolling, folded or unfolded and either way round. Before, it assumed only a small strip was needed under the view, which on the unfolded Fold pushed most of the button off the bottom. On a short screen (phone on its side) the page scrolls to the view when a race starts.
 
