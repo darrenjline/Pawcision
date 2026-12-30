@@ -2,8 +2,11 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.17.1 (30 Dec 2026)
+- **Video tests save their photos automatically too**, the same as a live race. Turn off **Save automatically** under the photos if you don't want them.
+
 ## 0.17.0 (30 Dec 2026)
-- **Photos save themselves.** When a race ends, its photos go straight to Downloads, and you can still swipe through them. The first time, Chrome asks about downloading multiple files: tap Allow. **Save automatically: on/off** is under the photos, and the phone remembers it. Video tests are not saved automatically.
+- **Photos save themselves.** When a race ends, its photos go straight to Downloads, and you can still swipe through them. The first time, Chrome asks about downloading multiple files: tap Allow. **Save automatically: on/off** is under the photos, and the phone remembers it.
 - Photo names now include the seconds, so two races in the same minute can't share a name.
 
 ## 0.16.0 (30 Dec 2026)

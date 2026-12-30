@@ -136,7 +136,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.17.0</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.17.1</p>
 </main>
 
 
@@ -667,7 +667,7 @@ function showGallery(at){const L=live;if(!L)return;L.ending=false;const r=L.race
   $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No changeovers were measured this race';
   $('shots').innerHTML=r.map(p=>'<figure><img alt="Pass '+p.n+'" src="'+p.img+'"><figcaption>Pass '+p.n+' · '+judge(p.e).word+' '+fmtS(judge(p.e).d)+'</figcaption></figure>').join('');
   $('liveBox').hidden=true;$('stage').hidden=true;$('lineTools').hidden=true;$('camTools').hidden=true;$('say').hidden=true;$('resBox').hidden=true;$('gallery').hidden=false;$('shots').scrollLeft=0;galPos();
-  saveLabel();if(autoSave&&!L.file&&r.length&&!r.saved)saveAll(r,raceStamp)}
+  saveLabel();if(autoSave&&r.length&&!r.saved)saveAll(r,raceStamp)}
 const slide=d=>{const sh=$('shots');sh.scrollTo({left:sh.scrollLeft+d*sh.clientWidth,behavior:'smooth'})};
 // swiping works natively (the photo strip scrolls sideways and snaps); this shows which photo is showing
 const curShot=()=>{const sh=$('shots');return Math.round(sh.scrollLeft/Math.max(1,sh.clientWidth))};
@@ -678,14 +678,14 @@ $('shots').addEventListener('scroll',()=>requestAnimationFrame(galPos),{passive:
 let raceStamp=new Date(),lastRace=[];
 function shotName(p,d){const z=v=>String(v).padStart(2,'0');return 'pawcision-'+d.getFullYear()+z(d.getMonth()+1)+z(d.getDate())+'-'+z(d.getHours())+z(d.getMinutes())+z(d.getSeconds())+'-pass'+p.n+'.jpg'}
 function saveShot(p,d){const a=document.createElement('a');a.href=p.img;a.download=shotName(p,d);document.body.appendChild(a);a.click();a.remove()}
-// each race is saved once by itself when it ends (not video tests); the button is there to save a set again.
+// each race is saved once by itself when it ends, video tests included; the button is there to save a set again.
 // The race keeps its own list and time, so a new race starting part-way through doesn't disturb the saving.
 let autoSave=store.get('autoSave',true);
 function saveLabel(){$('gSaveAll').textContent=lastRace&&lastRace.saved?'Save images again':'Save images';
   $('autoSave').textContent='Save automatically: '+(autoSave?'on':'off');$('autoSave').setAttribute('aria-pressed',String(!!autoSave))}
 async function saveAll(r,d){r.saved=true;saveLabel();for(const p of r){saveShot(p,d);await new Promise(t=>setTimeout(t,400))}
   if(!(live&&live.racing))say('Sent '+r.length+(r.length===1?' photo':' photos')+' to Downloads. Open Gallery and look in the Downloads album.',true)}
-$('autoSave').onclick=()=>{autoSave=!autoSave;store.set('autoSave',autoSave);saveLabel();if(autoSave&&lastRace.length&&!lastRace.saved&&!(live&&live.file))saveAll(lastRace,raceStamp)};
+$('autoSave').onclick=()=>{autoSave=!autoSave;store.set('autoSave',autoSave);saveLabel();if(autoSave&&lastRace.length&&!lastRace.saved)saveAll(lastRace,raceStamp)};
 $('gSaveAll').onclick=()=>{if(lastRace&&lastRace.length)saveAll(lastRace,raceStamp)};saveLabel();
 $('shots').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')slide(-1);if(e.key==='ArrowRight')slide(1)});
 $('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
