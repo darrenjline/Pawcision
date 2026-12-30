@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.18.3 (30 Dec 2026)
+- **Hint for a tall picture on a wide screen.** On the unfolded Fold held the normal way (hinge upright), the back camera's wide side runs top to bottom, the same as when folded, so the picture is tall and narrow in the middle of the wide screen. That's how the camera sits in the phone, and an app can't change it. The app now says so under the view: turn the phone a quarter turn (hinge across), or use it folded and on its side, for a wide picture.
+
 ## 0.18.2 (30 Dec 2026)
 - **Slimmer race button and EJS panel** (about a third less tall), still easy to tap. The space goes to the camera view.
 
