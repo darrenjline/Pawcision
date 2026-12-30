@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.18.5 (30 Dec 2026)
+- **Focus held during a race.** When a race starts, the camera's focus is held where it is (on the empty lane and the line), so a dog or a hand close to the camera can't make it refocus. It goes back to automatic focus when the race ends, so each race refocuses first. The status line says "Focus held." or, on a phone that doesn't allow it, "This phone won't let the app hold the focus", and then everything works as before.
+
 ## 0.18.4 (30 Dec 2026)
 - **Tries for a wider picture on the unfolded Fold.** Phone cameras are 4:3, and the usual 16:9 picture is cut from that by trimming its short side, which on the opened Fold is the width. When the app gets a tall picture on a wide screen, it now asks the camera for 4:3 instead. It keeps that only if the new picture is really wider (it compares the two pictures to check) and still runs at 30 or more frames a second. Otherwise it goes back. If it works, the lines are moved to match and a message asks you to check them. It also tries again when you open the phone while the app is running (not during a race).
 

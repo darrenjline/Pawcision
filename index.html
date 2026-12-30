@@ -138,7 +138,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.18.4</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.18.5</p>
 </main>
 
 
@@ -249,6 +249,17 @@ async function tryWider(){const L=live;if(!L||!L.st||L.file||L.racing||L.widerBu
         L.widerTried=w1+'x'+h1;say('Wider picture: the camera now shows about a third more width. Check the lines are still on the floor markings.',true);fitStage();return}}
     try{await tr.applyConstraints(old)}catch(e){}
   }finally{L.widerBusy=false}}
+// Focus: during a race the camera's focus is held where it is at the start (the empty lane, focused on the line),
+// so a dog or hand close to the camera can't make it refocus. It goes back to automatic focus after the race, so
+// each new race refocuses first. Phones that don't let the browser hold focus carry on as before; the status line
+// says which.
+async function holdFocus(on){const L=live;if(!L||!L.st||L.file)return;const tr=L.st.getVideoTracks()[0];if(!tr||!tr.getCapabilities)return;
+  const cap=tr.getCapabilities(),modes=cap.focusMode||[],set=tr.getSettings();let how='';
+  try{if(!on){if(modes.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]});return}
+    if(modes.includes('manual')&&cap.focusDistance&&set.focusDistance!=null){await tr.applyConstraints({advanced:[{focusMode:'manual',focusDistance:set.focusDistance}]});how='held'}
+    else if(modes.includes('single-shot')){await tr.applyConstraints({advanced:[{focusMode:'single-shot'}]});how='held'}
+  }catch(e){how=''}
+  if(on&&L.racing){const st=$('liveState');if(st.textContent.startsWith('Race on.'))st.textContent+=how?' Focus held.':' (This phone won\'t let the app hold the focus.)'}}
 // at the start of a race, bring the view and the controls under it into sight
 function showStage(){fitStage();if(fitTopGone)$('stage').scrollIntoView({block:'start',behavior:'smooth'});else scrollTo({top:0,behavior:'smooth'})}
 v.onloadedmetadata=()=>{$('stage').hidden=false;$('lineTools').hidden=false;$('startHint').hidden=true;fitStage();requestAnimationFrame(draw)};
@@ -648,7 +659,7 @@ raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&linesBad()){say(linesBad());return}
   if(!live.racing){try{measureLean()}catch(e){}Object.assign(live,{racing:true,race:[],buf:[],bg:null,bg2:null,hist:[],n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
     raceBtn.textContent='End race';showStage();raceBtn.classList.remove('go');$('lastShots').hidden=true;$('camTools').hidden=true;$('diagTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
-    $('liveState').textContent='Race on. Watching the line for changeovers.';
+    $('liveState').textContent='Race on. Watching the line for changeovers.';holdFocus(true);
     if(live.file){v.currentTime=0;dlog('race started, playing at '+$('vidRate').selectedOptions[0].text.toLowerCase());if($('vidRate').value==='step')stepVideo();else{v.playbackRate=+$('vidRate').value;v.play()}}}
   else endRace()};
 async function analyseClip(clip){const L=live;if(!L)return;
@@ -708,7 +719,7 @@ function photo(img,boxes,res,e,n){const W=img.width,H=img.height,c=document.crea
   x.fillStyle=col;x.font='700 '+Math.round(bh*.62)+'px system-ui,sans-serif';x.textBaseline='middle';x.fillText(fmtS(j.d)+'  '+j.word,12,H-bh/2);
   x.fillStyle='#fff';x.font='600 '+Math.round(bh*.24)+'px system-ui,sans-serif';x.textAlign='right';x.fillText(e.leg,W-12,H-bh/2);
   return c.toDataURL('image/jpeg',0.85)}
-function endRace(){const L=live;L.racing=false;if(L.file)v.pause();L.buf=[];raceBtn.textContent='Start race';raceBtn.classList.add('go');
+function endRace(){const L=live;L.racing=false;holdFocus(false);if(L.file)v.pause();L.buf=[];raceBtn.textContent='Start race';raceBtn.classList.add('go');
   if(L.busy){L.ending=true;$('liveState').textContent='Finishing the last measurement…';return}showGallery()}
 function showGallery(at){const L=live;if(!L)return;L.ending=false;const r=L.race;lastRace=r;raceStamp=at||new Date();
   $('galTitle').textContent=r.length?'Race results: '+r.length+(r.length===1?' pass':' passes'):'No changeovers were measured this race';
