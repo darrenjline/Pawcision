@@ -2,6 +2,9 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.18.1 (30 Dec 2026)
+- **Camera view fits the screen you're using.** The view is now sized from the actual screen height, minus the header, the status line and the race button or EJS panel, so the whole button shows without scrolling, folded or unfolded and either way round. Before, it assumed only a small strip was needed under the view, which on the unfolded Fold pushed most of the button off the bottom. On a short screen (phone on its side) the page scrolls to the view when a race starts.
+
 ## 0.18.0 (30 Dec 2026)
 - **No race button while the EJS is in charge.** When linked, the Start/End race button is replaced by a panel: "Waiting for START on the EJS", "Recording", or a reminder to set the lines. The text under the camera says "Start and stop are controlled by the EJS." The button comes back if the link drops, for video tests, and without an EJS.
 - Under the photos, **New race** says **Back to camera** while linked.

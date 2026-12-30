@@ -137,7 +137,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.18.0</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.18.1</p>
 </main>
 
 
@@ -212,9 +212,18 @@ function unlockAll(){locks.s=locks.f=null;TK.ref=null;lockUi()}
 function say(t,go){$('say').hidden=!t;$('say').textContent=t||'';$('say').className='callout'+(go?' go':'')}
 function stepsDone(){}
 // size the picture to the camera; runs again when the phone is turned and the camera swaps width and height
-function fitStage(){if(!v.videoWidth)return;const r=v.videoWidth/v.videoHeight,st=$('stage');
-  st.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;st.style.width='min(100%, calc((100vh - '+(r>1?90:260)+'px) * '+r+'))';draw()}
-v.addEventListener('resize',fitStage);
+// Size the camera view to the screen actually in use (folded, unfolded, either way round), so the view plus the
+// status line and the race button or EJS panel under it all fit without scrolling. The header counts too when
+// there's room; on a short screen (phone on its side) it's left above, and the page scrolls to the view at the start.
+let fitTopGone=false;
+function fitStage(){if(!v.videoWidth)return;const r=v.videoWidth/v.videoHeight,st=$('stage'),box=$('liveBox');
+  st.style.aspectRatio=v.videoWidth+'/'+v.videoHeight;
+  const top=st.getBoundingClientRect().top+scrollY,below=(box.hidden?0:box.offsetHeight)+20,H=innerHeight;
+  let avail=H-top-below;fitTopGone=avail<H*0.45;if(fitTopGone)avail=H-below-8;
+  const w='min(100%, '+Math.max(160,Math.floor(Math.max(120,avail)*r))+'px)';if(st.style.width!==w){st.style.width=w;draw()}}
+v.addEventListener('resize',fitStage);addEventListener('resize',()=>setTimeout(fitStage,50));
+// at the start of a race, bring the view and the controls under it into sight
+function showStage(){fitStage();if(fitTopGone)$('stage').scrollIntoView({block:'start',behavior:'smooth'});else scrollTo({top:0,behavior:'smooth'})}
 v.onloadedmetadata=()=>{$('stage').hidden=false;$('lineTools').hidden=false;$('startHint').hidden=true;fitStage();requestAnimationFrame(draw)};
 
 // lines: the start line and the optional 5 ft line, each stored as two points (fractions of the frame),
@@ -605,12 +614,13 @@ function raceUi(){const on=linked&&!!live&&!live.file&&(!live.racing||byEjs),p=$
   raceBtn.hidden=on;p.hidden=!on;$('newRace').textContent=linked&&live&&!live.file?'Back to camera':'New race';
   if(on){const t=live.racing?'● Recording':bad?'Set the lines first, or the race won\'t be recorded':'Waiting for START on the EJS';if(p.textContent!==t)p.textContent=t;
     p.style.color=live.racing?'#ff5a67':bad?'#f6cc7a':'#78e6ab'}
-  if(live&&!live.racing&&!live.ending)$('liveState').textContent=idleText()}
+  if(live&&!live.racing&&!live.ending)$('liveState').textContent=idleText();
+  if(live&&live.racing!==raceUi.was){raceUi.was=live.racing;if(live.racing)showStage()}fitStage()}
 raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
   if(!live.racing){try{measureLean()}catch(e){}Object.assign(live,{racing:true,race:[],buf:[],bg:null,bg2:null,hist:[],n:0,base:{a:0,b:0},trig:null,cool:0,ending:false,pendingGo:null,pendingHome:null,chain:null});
-    raceBtn.textContent='End race';raceBtn.classList.remove('go');$('lastShots').hidden=true;$('camTools').hidden=true;$('diagTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
+    raceBtn.textContent='End race';showStage();raceBtn.classList.remove('go');$('lastShots').hidden=true;$('camTools').hidden=true;$('diagTools').hidden=true;$('lockS').hidden=$('lockF').hidden=true;$('resBox').hidden=true;say('');
     $('liveState').textContent='Race on. Watching the line for changeovers.';
     if(live.file){v.currentTime=0;dlog('race started, playing at '+$('vidRate').selectedOptions[0].text.toLowerCase());if($('vidRate').value==='step')stepVideo();else{v.playbackRate=+$('vidRate').value;v.play()}}}
   else endRace()};
