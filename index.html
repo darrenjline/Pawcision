@@ -90,6 +90,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="hint" id="liveState" style="margin:8px 0 0">Press Start race just before the first dog goes. Each changeover is measured automatically.</p>
       <div class="row cam">
         <button class="btn hold go" id="raceBtn">Start race</button>
+        <div id="ejsRace" role="status" style="flex:1 0 100%;text-align:center;font-weight:700;font-size:1.15rem;padding:20px 12px;border:2px dashed #3a4a63;border-radius:12px" hidden></div>
         <button class="btn" id="lastShots" style="flex:1 0 100%" hidden>Last race's photos</button>
       </div>
     </div>
@@ -136,7 +137,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <p class="sub" id="meta"></p>
     </div>
   </div>
-  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.17.1</p>
+  <p class="hint" id="ver" style="text-align:center;margin-top:28px;opacity:.6">Pawcision v0.18.0</p>
 </main>
 
 
@@ -392,7 +393,7 @@ async function startLive(devId){
     unlockAll();v.srcObject=st;await v.play();camControls();
     $('startRow').hidden=true;$('liveBox').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;
     say(calib?'Check the yellow line sits on the start line and the white line on the 5 ft marker.':'Finding the start line…',true);
-    if(!devId)say('Ready. Press Start race just before the first dog goes.',true);
+    if(!devId)say(linked?'Ready.':'Ready. Press Start race just before the first dog goes.',true);raceUi();
     const tick=()=>{if(!live||live.file)return;liveFrame();draw();if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);else requestAnimationFrame(tick)};
     tick();
   }catch(e){say('Something went wrong starting the camera view ('+((e&&e.message)||e)+'). Please send me a screenshot.');stopLive()}}
@@ -406,7 +407,7 @@ $('vidFile').onchange=async()=>{const f=$('vidFile').files[0];if(!f)return;$('vi
   await new Promise(res=>v.addEventListener('loadeddata',res,{once:true}));v.pause();v.currentTime=0;
   $('camTools').hidden=true;$('backLive').hidden=false;$('startRow').hidden=true;$('liveBox').hidden=false;$('stage').hidden=false;$('gallery').hidden=true;$('resBox').hidden=true;fitStage();
   $('diag').textContent='Video: '+f.name+' · '+v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' s\n';
-  say('Video loaded. Set the lines on the first frame, then press Start race to play it through the app.',true);
+  raceUi();say('Video loaded. Set the lines on the first frame, then press Start race to play it through the app.',true);
   const tick=()=>{if(!live||!live.file)return;if(!live.stepping){liveFrame();draw()}v.requestVideoFrameCallback(tick)};v.requestVideoFrameCallback(tick);setTimeout(draw,300)};
 // "Every frame": step through the video 1/60 s at a time and let each check finish before moving on, so the
 // result shows what the measuring does with a full 60 frames a second, whatever this phone can decode.
@@ -596,6 +597,15 @@ function photoM(img,res,e){const W=img.width,H=img.height,sx=W/res.W2,sy=H/res.H
   return c.toDataURL('image/jpeg',0.85)}
 const SW=160,mc=document.createElement('canvas'),mx2=mc.getContext('2d',{willReadFrequently:true});
 const raceBtn=$('raceBtn');
+// linked = the EJS is starting and stopping the races, so the race button gives way to a status panel.
+// It comes back if the link drops, for video tests, and to end a race that was started by hand before linking.
+let linked=false,byEjs=false;
+const idleText=()=>linked&&live&&!live.file?'Start and stop are controlled by the EJS.':'Press Start race just before the first dog goes.';
+function raceUi(){const on=linked&&!!live&&!live.file&&(!live.racing||byEjs),p=$('ejsRace'),bad=on&&!live.racing&&(!(calib&&calib.f)||linesBad());
+  raceBtn.hidden=on;p.hidden=!on;$('newRace').textContent=linked&&live&&!live.file?'Back to camera':'New race';
+  if(on){const t=live.racing?'● Recording':bad?'Set the lines first, or the race won\'t be recorded':'Waiting for START on the EJS';if(p.textContent!==t)p.textContent=t;
+    p.style.color=live.racing?'#ff5a67':bad?'#f6cc7a':'#78e6ab'}
+  if(live&&!live.racing&&!live.ending)$('liveState').textContent=idleText()}
 raceBtn.onclick=()=>{if(!live)return;
   if(!live.racing&&!(calib&&calib.f)){say('Drag the white line onto the 5 ft mark first.',true);return}
   if(!live.racing&&linesBad()){say(linesBad());return}
@@ -690,7 +700,7 @@ $('gSaveAll').onclick=()=>{if(lastRace&&lastRace.length)saveAll(lastRace,raceSta
 $('shots').addEventListener('keydown',e=>{if(e.key==='ArrowLeft')slide(-1);if(e.key==='ArrowRight')slide(1)});
 $('newRace').onclick=()=>{if(!live){$('gallery').hidden=true;startLive();return}
   live.race=[];live.buf=[];$('gallery').hidden=true;$('lockS').hidden=false;lockUi();$('diagTools').hidden=false;$('liveBox').hidden=false;$('stage').hidden=false;$('lineTools').hidden=false;$('camTools').hidden=false;$('resBox').hidden=true;fitStage();if(live.file){v.pause();v.currentTime=0;$('camTools').hidden=true}
-  $('liveState').textContent='Press Start race just before the first dog goes.';say('')};
+  raceUi();say('')};
 
 function draw(){if(!v.videoWidth)return;const r=ov.getBoundingClientRect(),dpr=devicePixelRatio||1;
   if(ov.width!==Math.round(r.width*dpr)){ov.width=Math.round(r.width*dpr);ov.height=Math.round(r.height*dpr)}
@@ -733,7 +743,8 @@ try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serv
     try{const w=await navigator.wakeLock.request('screen');if(!lane){w.release();return}wake=w;w.addEventListener('release',()=>{if(wake===w)wake=null})}catch(e){}};
   document.addEventListener('visibilitychange',awake);
   // follow the lane's race on the EJS: run = START to that lane's STOP, done = stopped, ready = after RESET
-  const race=r=>{if(!r.state)return; // an older EJS: link only
+  const race=r=>{linked=!!r.state;if(linked)follow_(r);byEjs=follow!=null;raceUi()}; // no state: an older EJS, link only
+  const follow_=r=>{
     const st=r.state,before=was;was=st;if(!live||live.file)return;
     if(st==='run'){if(follow===r.race)return;
       if(live.racing&&follow!=null)endRace(); // RESET and START came between two calls
@@ -752,10 +763,10 @@ try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serv
     try{const r=await call(l,rec?'&rec=1':'',everOk?3000:30000);if(me!==run)return;
       if(r.ok){everOk=true;show('Connected to '+(r.system||'EJS')+' · '+l.toUpperCase()+' lane'+(r.state?'. Races start and stop by themselves.':''),'tight');race(r);if(rec!==!!(live&&live.racing))wait=100}
       else{show(r.error==='lane taken'?'Another phone is already watching the '+l.toUpperCase()+' lane.':'The EJS did not accept the link.','late');wait=3000}
-    }catch(e){if(me!==run)return;wait=2000;const t=everOk?'EJS link lost. Trying again… You can still use the race button.':await why();if(me!==run)return;show(t,'late')}
+    }catch(e){if(me!==run)return;wait=2000;const t=everOk?'EJS link lost. Trying again… Use the race button until it\'s back.':await why();if(me!==run)return;show(t,'late');linked=false;raceUi()}
     timer=setTimeout(()=>beat(me),wait)}
-  const stop=()=>{run++;clearTimeout(timer);if(lane)call(lane,'&bye=1',3000).catch(()=>{});lane=null;follow=null;was='';if(wake)wake.release().catch(()=>{});wake=null};
-  const start=l=>{if(l===lane)return;run++;clearTimeout(timer);lane=l;follow=null;was='';ui();show('Connecting… If Chrome asks to connect to devices on your local network, tap Allow.');awake();beat(run)};
+  const stop=()=>{run++;clearTimeout(timer);if(lane)call(lane,'&bye=1',3000).catch(()=>{});lane=null;follow=null;was='';linked=false;raceUi();if(wake)wake.release().catch(()=>{});wake=null};
+  const start=l=>{if(l===lane)return;run++;clearTimeout(timer);lane=l;follow=null;was='';linked=false;raceUi();ui();show('Connecting… If Chrome asks to connect to devices on your local network, tap Allow.');awake();beat(run)};
   LANES.red.onclick=()=>start('red');LANES.blue.onclick=()=>start('blue');
   $('ejsBtn').onclick=()=>{const open=$('ejsLanes').hidden;if(!open)stop();$('ejsLanes').hidden=!open;show(open?'Join the EJS Wi-Fi, turn mobile data off, then pick the lane this phone is watching.':'');ui()}}
 $('uM').onclick=()=>setUnits('m');$('uF').onclick=()=>setUnits('ft');

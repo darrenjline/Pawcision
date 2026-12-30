@@ -44,7 +44,7 @@ You don't need an EJS to use Pawcision. If you have one (v2.4.8.64 or later), an
 3. Open Pawcision, tap **Connect to EJS**, and pick the lane the phone is watching.
 4. If Chrome asks about devices on your local network, tap **Allow**.
 
-The Race Monitor's System health then shows Pawcision as connected. Set and lock the lines as usual. From then on, START begins the recording, that lane's STOP shows the photos, and RESET goes back to the camera. Photos are saved to the phone automatically. No distances are sent yet.
+The Race Monitor's System health then shows Pawcision as connected. Set and lock the lines as usual. From then on, START begins the recording, that lane's STOP shows the photos, and RESET goes back to the camera. The race button is hidden while linked, and comes back if the link drops. Photos are saved to the phone automatically. No distances are sent yet.
 
 ## Good to know
 

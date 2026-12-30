@@ -2,6 +2,10 @@
 
 Newest first. The version number also shows at the bottom of the app screen, so you can check that your phone has the latest version. If it doesn't, reload twice.
 
+## 0.18.0 (30 Dec 2026)
+- **No race button while the EJS is in charge.** When linked, the Start/End race button is replaced by a panel: "Waiting for START on the EJS", "Recording", or a reminder to set the lines. The text under the camera says "Start and stop are controlled by the EJS." The button comes back if the link drops, for video tests, and without an EJS.
+- Under the photos, **New race** says **Back to camera** while linked.
+
 ## 0.17.1 (30 Dec 2026)
 - **Video tests save their photos automatically too**, the same as a live race. Turn off **Save automatically** under the photos if you don't want them.
 
